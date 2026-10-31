@@ -1,0 +1,6 @@
+{
+  "note": "Reference templates. With Dynamic Messages enabled, your backend returns this text per call (SPEC section 6 item 4); the agent greeting is overridden. Ending messages do not support dynamic variables.",
+  "hi": "Namaste {{ customer_name }}, {{ shop_name }} ki taraf se aapko call kiya hai. Aapka order {{ order_no }} {{ status_text }}. {{ eta_text }}",
+  "bn": "নমস্কার {{ customer_name }}, {{ shop_name }}-এর পক্ষ থেকে ফোন করছি। আপনার অর্ডার {{ order_no }} {{ status_text }}। {{ eta_text }}",
+  "en": "Hello {{ customer_name }}, this is {{ shop_name }}. Your order {{ order_no }} {{ status_text }}. {{ eta_text }}"
+}

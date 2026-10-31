@@ -1,0 +1,6 @@
+{
+  "botName": "OrderDesk Notifier",
+  "description": "Places short order-update calls for a small food shop. Relays only facts supplied per call.",
+  "region": "asia",
+  "timeZone": "Asia/Kolkata"
+}

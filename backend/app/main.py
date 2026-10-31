@@ -1,0 +1,55 @@
+from contextlib import asynccontextmanager
+
+from backend.app.api.admin import router as admin_router
+from backend.app.api.health import router as health_router
+from backend.app.config import get_settings
+from backend.app.db.base import Base
+from backend.app.db.session import engine
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+settings = get_settings()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Ensure tables exist for local development / SQLite
+    Base.metadata.create_all(bind=engine)
+    yield
+
+
+app = FastAPI(
+    title="Order Desk API",
+    description="Human-in-the-loop voice order desk for small food sellers",
+    version="0.1.0",
+    lifespan=lifespan,
+)
+
+# CORS middleware
+origins = [
+    settings.PUBLIC_BASE_URL,
+    "http://localhost:5173",
+    "http://localhost:3000",
+    "http://127.0.0.1:5173",
+]
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Include routers
+app.include_router(health_router, prefix="/api", tags=["Health"])
+app.include_router(admin_router, prefix="/api", tags=["Admin"])
+
+
+@app.get("/")
+def root():
+    return {
+        "service": "Order Desk API",
+        "status": "running",
+        "docs_url": "/docs",
+    }

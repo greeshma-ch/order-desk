@@ -1,0 +1,6 @@
+{
+  "phone": "9XXXXXXXXX",
+  "countryCode": "+91",
+  "name": "Test Customer",
+  "clientReferenceId": "order-1:outbox-1"
+}

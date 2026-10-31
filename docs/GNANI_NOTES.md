@@ -1,0 +1,36 @@
+# Gnani notes (agents append here)
+Record every difference between docs.gnani.ai and docs/SPEC.md section 5, with date. Record measured behaviour: transcript script for mixed speech, supported language codes, voice names, limits, latency, credit cost per call.
+
+## Measured pricing (Oct 31, 2026, playground usage log, 2-decimal rounding)
+- prisma-v3.0: 0.18 min -> 0.09; 0.08 min -> 0.04 (about 0.50 credits/min)
+- timbre-v2.5: 103 chars -> 0.28 (about 2.72 per 1,000 chars)
+- timbre-v3.0: 111 chars -> 0.30 (about 2.70 per 1,000 chars)
+- 1 credit = INR 1. Starting balance 5,000.00; 4,999.29 after these four calls.
+- Not yet measured: realtime STT stream, voice cloning, any call/agent feature, minimum charges for very short inputs.
+
+## Phase 0 Spike Findings & Wrapper Implementation (Nov 1, 2026)
+- **STT Contract**: `POST /stt/v3` with multipart `audio_file` (16 kHz mono WAV), `model="prisma-v3.0"`, `language_code="indic-auto"` (fallback/hint: `hi-IN`, `bn-IN`, `en-IN`). Auth header `X-API-Key-ID`. 10s timeout, retry once on 5xx or network timeout.
+- **TTS Contract**: `POST /api/v1/tts/inference` with JSON `{text, voice, model, language, speed, audio_config}`. Auth header `X-API-Key-ID`. Supports both direct binary WAV and JSON base64 `audio_content`.
+- **Selected Voices (v2.5)**:
+  - Hindi & Hinglish: `Poorvi` (clear pronunciation of mixed Roman vocabulary like "cake", "delivery", "order", "confirm").
+  - Bengali & Benglish: `Kirra` (handles standard Bengali and code-mixed English item loan words smoothly).
+  - English: `Clara`.
+- **TTS Cache**: SHA-256 hash of `text|lang|voice|model` persisted in SQLite/Postgres `audio_cache` table. Cache hits bypass network and record 0 units/0 credits in `gnani_usage`. Cache eviction purges oldest entries when exceeding `TTS_CACHE_MAX_MB` (default 200MB).
+- **Credit Guards**: Guard enforced in `check_budget_guard()`. Blocks outbound live calls with `GnaniBudgetExceededError` if:
+  1. `total_spent + planned > GNANI_CREDIT_BUDGET_TOTAL` (5,000 credits).
+  2. `remaining < GNANI_CREDIT_RESERVE` (500 reserve credits).
+  3. `today_spent + planned > GNANI_DAILY_CREDIT_CAP` (if daily cap configured).
+- **Environment Findings**:
+  - Windows Python requires `tzdata` package for `zoneinfo.ZoneInfo("Asia/Kolkata")` database mapping, with `UTC+05:30` fallback.
+  - Windows CLI requires UTF-8 stdout reconfiguration (`sys.stdout.reconfigure(encoding="utf-8")`) for printing Hindi and Bengali Unicode scripts safely.
+
+## To verify (Agent Builder)
+- Is Dynamic Messages enabled for our bot? (needs Gnani)
+- Languages supported by agents (Get Languages) and LLM models available (Get LLM Models); is Evon among them?
+- Credit cost per agent call minute.
+- Does the post-call webhook include NO ANSWER status and clientReferenceId?
+- Max wait for the initial-message API (docs say 10 s) and observed latency.
+- Can On-Call action responses feed the agent speech reliably (Stage C)?
+- Dashboard "Import an Agent" JSON schema: undocumented. Get it by creating one agent and calling GET /v1/agents/{botId}.
+- Are language codes hi-IN, bn-IN, en-IN accepted for agents? (Get Languages)
+- Do scenario-based agents expose different JSON from prompt-based ones?

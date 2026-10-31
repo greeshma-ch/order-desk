@@ -1,0 +1,15 @@
+{
+  "hasPostCallTrigger": true,
+  "postCallTriggerAPIConfig": {
+    "hasHeaders": true,
+    "method": "POST",
+    "url": "https://YOUR-BACKEND.example.com/api/gnani-agent/post-call",
+    "headers": [
+      {
+        "id": "1",
+        "key": "X-Webhook-Secret",
+        "value": "YOUR_SHARED_SECRET"
+      }
+    ]
+  }
+}

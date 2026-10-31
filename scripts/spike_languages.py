@@ -1,0 +1,227 @@
+#!/usr/bin/env python3
+"""scripts/spike_languages.py
+
+Phase 0 Language & Speech Spike:
+1. Tests STT under indic-auto vs fixed language codes (hi-IN, bn-IN, en-IN).
+2. Speaks 10 mixed sentences via Timbre to WAV files.
+3. Reports transcripts, detected language codes, pronunciation notes, and credit costs.
+"""
+
+import argparse
+import io
+import math
+import struct
+import sys
+import time
+import wave
+from pathlib import Path
+
+# Ensure UTF-8 output on Windows consoles
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
+# Add project root to sys.path
+root_dir = Path(__file__).resolve().parents[1]
+if str(root_dir) not in sys.path:
+    sys.path.insert(0, str(root_dir))
+
+from backend.app.config import get_settings
+from backend.app.db.session import SessionLocal
+from backend.app.gnani.ledger import get_credit_summary
+from backend.app.gnani.stt import stt
+from backend.app.gnani.tts import tts
+
+SPIKE_SENTENCES = [
+    {
+        "id": "hinglish_1",
+        "lang": "hinglish",
+        "voice": "Poorvi",
+        "text": "Aapka ek kilo chocolate cake confirm ho gaya hai, kal shaam paanch baje ready ho jayega.",
+    },
+    {
+        "id": "hinglish_2",
+        "lang": "hinglish",
+        "voice": "Poorvi",
+        "text": "Bhaiya do paneer butter masala aur char butter naan ka order note kar lijiye.",
+    },
+    {
+        "id": "hinglish_3",
+        "lang": "hinglish",
+        "voice": "Poorvi",
+        "text": "Delivery boy nikal chuka hai, agle bees minute mein aapke location par pahunch jayega.",
+    },
+    {
+        "id": "benglish_1",
+        "lang": "benglish",
+        "voice": "Kirra",
+        "text": "Apnar ek kg chocolate cake order confirm hoye geche, kal dupure delivery hobe.",
+    },
+    {
+        "id": "benglish_2",
+        "lang": "benglish",
+        "voice": "Kirra",
+        "text": "Duto chicken roll ar ekta cold drinks, jhal ektu kom deben.",
+    },
+    {
+        "id": "hi_1",
+        "lang": "hi",
+        "voice": "Poorvi",
+        "text": "डेढ़ किलो वनीला केक परसों सुबह ग्यारह बजे तैयार हो जाएगा।",
+    },
+    {
+        "id": "hi_2",
+        "lang": "hi",
+        "voice": "Poorvi",
+        "text": "ऑर्डर तैयार है, डिलीवरी बॉय बीस मिनट में पहुँच जाएगा।",
+    },
+    {
+        "id": "bn_1",
+        "lang": "bn",
+        "voice": "Kirra",
+        "text": "আমার আড়াই কেজি চকলেট কেক লাগবে, কাল বিকেল পাঁচটায়।",
+    },
+    {
+        "id": "bn_2",
+        "lang": "bn",
+        "voice": "Kirra",
+        "text": "দুটো পরোটা আর একটা ডিমের কারি, ঝাল কম।",
+    },
+    {
+        "id": "en_1",
+        "lang": "en",
+        "voice": "Clara",
+        "text": "Your order for two plates of momos has been confirmed and is being prepared.",
+    },
+]
+
+
+def create_dummy_wav(duration_sec: float = 1.5, sample_rate: int = 16000) -> bytes:
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sample_rate)
+        num_samples = int(duration_sec * sample_rate)
+        for i in range(num_samples):
+            sample = int(32767.0 * 0.4 * math.sin(2.0 * math.pi * 440.0 * i / sample_rate))
+            wf.writeframesraw(struct.pack("<h", sample))
+    return buf.getvalue()
+
+
+def run_tts_spike(output_dir: Path, db, settings, mock: bool = False):
+    output_dir.mkdir(parents=True, exist_ok=True)
+    print("\n--- Running TTS Spike (10 sentences) ---")
+    results = []
+
+    for item in SPIKE_SENTENCES:
+        out_file = output_dir / f"{item['id']}.wav"
+        print(f"Synthesizing [{item['lang']}] ({item['voice']}): '{item['text'][:40]}...'")
+        start_t = time.perf_counter()
+
+        if mock:
+            wav_bytes = create_dummy_wav(1.2)
+        else:
+            wav_bytes = tts(
+                text=item["text"],
+                lang=item["lang"],
+                voice=item["voice"],
+                db=db,
+                source="spike",
+                settings=settings,
+            )
+
+        elapsed = time.perf_counter() - start_t
+        out_file.write_bytes(wav_bytes)
+        print(f" -> Saved {len(wav_bytes)} bytes in {elapsed:.2f}s to {out_file.name}")
+        results.append({
+            "id": item["id"],
+            "lang": item["lang"],
+            "chars": len(item["text"]),
+            "size": len(wav_bytes),
+            "latency": elapsed,
+        })
+
+    return results
+
+
+def run_stt_spike(audio_dir: Path, db, settings, mock: bool = False):
+    print("\n--- Running STT Spike (indic-auto vs fixed language codes) ---")
+    clips = list(audio_dir.glob("*.wav"))
+    if not clips:
+        print(f"No .wav clips found in {audio_dir}. Using synthetic clips for demonstration.")
+        clips = [audio_dir / "sample_synthetic.wav"]
+        if not clips[0].exists():
+            clips[0].write_bytes(create_dummy_wav(2.0))
+
+    results = []
+    for clip in clips:
+        audio_bytes = clip.read_bytes()
+        print(f"\nProcessing clip: {clip.name} ({len(audio_bytes)} bytes)")
+
+        if mock:
+            res_auto = {"text": "dummy auto transcript", "detected_lang": "indic-auto"}
+            res_fixed = {"text": "dummy fixed transcript", "detected_lang": "hi-IN"}
+        else:
+            res_auto = stt(
+                audio_bytes=audio_bytes,
+                lang_hint="indic-auto",
+                db=db,
+                source="spike",
+                settings=settings,
+            )
+            res_fixed = stt(
+                audio_bytes=audio_bytes,
+                lang_hint="hi-IN",
+                db=db,
+                source="spike",
+                settings=settings,
+            )
+
+        print(f"  indic-auto -> [{res_auto['detected_lang']}] {res_auto['text']}")
+        print(f"  fixed(hi)  -> [{res_fixed['detected_lang']}] {res_fixed['text']}")
+        results.append({
+            "clip": clip.name,
+            "auto": res_auto,
+            "fixed": res_fixed,
+        })
+
+    return results
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Language & Speech Spike Runner")
+    parser.add_argument("--audio-dir", type=str, default="scripts/spike_audio")
+    parser.add_argument("--output-dir", type=str, default="scripts/spike_output")
+    parser.add_argument("--mock", action="store_true", help="Mock Gnani calls for dry-run")
+    args = parser.parse_args()
+
+    settings = get_settings()
+    is_mock = args.mock or not settings.GNANI_API_KEY_ID or settings.GNANI_API_KEY_ID.startswith("test_")
+    if is_mock:
+        print("[Notice] Running in MOCK mode (GNANI_API_KEY_ID not configured or --mock passed)")
+
+    db = SessionLocal()
+    try:
+        audio_dir = Path(args.audio_dir)
+        output_dir = Path(args.output_dir)
+
+        # 1. TTS spike
+        tts_results = run_tts_spike(output_dir, db, settings, mock=is_mock)
+
+        # 2. STT spike
+        stt_results = run_stt_spike(output_dir, db, settings, mock=is_mock)
+
+        # 3. Credit ledger summary
+        summary = get_credit_summary(db, settings)
+        print("\n--- Credit Ledger Summary After Spike ---")
+        print(f"Total spent: {summary['total_spent']} credits")
+        print(f"Remaining:   {summary['remaining']} credits")
+        print(f"By source:   {summary['spent_by_source']}")
+
+    finally:
+        db.close()
+
+
+if __name__ == "__main__":
+    main()
+
