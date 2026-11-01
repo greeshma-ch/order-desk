@@ -27,6 +27,17 @@ DEFAULT_VOICES = {
 
 DEFAULT_MODEL = "timbre-v2.5"
 
+LANGUAGE_MAP = {
+    "hi": "hi-IN",
+    "hi-in": "hi-IN",
+    "bn": "bn-IN",
+    "bn-in": "bn-IN",
+    "en": "en-IN",
+    "en-in": "en-IN",
+    "hinglish": "hi-IN",
+    "benglish": "bn-IN",
+}
+
 
 def ensure_wav_container(
     audio_bytes: bytes,
@@ -125,7 +136,7 @@ def tts(
                 source=source,
                 cache_hit=True,
             )
-            return bytes(cached.wav_bytes)
+            return ensure_wav_container(bytes(cached.wav_bytes))
 
     # 2. Check Auth & Budget guard
     if not settings.GNANI_API_KEY_ID:
@@ -143,15 +154,19 @@ def tts(
         "X-API-Key-ID": settings.GNANI_API_KEY_ID,
         "Content-Type": "application/json",
     }
+    lang_code = LANGUAGE_MAP.get(lang.lower(), lang)
     payload = {
         "text": clean_text,
         "voice": voice_name,
         "model": model_name,
-        "language": lang,
+        "language": lang_code,
         "speed": speed,
         "audio_config": {
-            "audio_encoding": "LINEAR16",
-            "sampling_rate": 16000,
+            "sample_rate": 16000,
+            "num_channels": 1,
+            "sample_width": 2,
+            "encoding": "linear_pcm",
+            "container": "wav",
         },
     }
 

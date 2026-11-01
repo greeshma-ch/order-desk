@@ -1,0 +1,20 @@
+# Runtime dependencies
+fastapi==0.115.14
+starlette==0.44.0
+uvicorn==0.54.0
+sqlalchemy==2.1.6
+alembic==1.20.1
+pydantic==2.14.2
+pydantic-settings==2.16.2
+httpx==0.28.1
+pyyaml==6.0.3
+rapidfuzz==3.14.6
+jiwer==4.0.0
+tzdata==2026.6
+
+# Dev / Test dependencies
+pytest==9.2.0
+pytest-asyncio==1.4.1
+respx==0.23.1
+ruff==0.17.3
+

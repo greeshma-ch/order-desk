@@ -1,6 +1,18 @@
 @echo off
 setlocal
 
+set VENV_DIR=%~dp0.venv
+set PYTHON=%VENV_DIR%\Scripts\python.exe
+
+if not exist "%PYTHON%" (
+    echo [ERROR] Virtual environment not found at: "%VENV_DIR%"
+    echo Please create and setup the environment first:
+    echo   python -m venv .venv
+    echo   .venv\Scripts\activate
+    echo   pip install -r backend\requirements.txt
+    exit /b 1
+)
+
 set TARGET=%1
 if "%TARGET%"=="" set TARGET=check
 
@@ -22,9 +34,9 @@ exit /b 0
 
 :lint
 echo Running backend lint...
-call "%~dp0backend\.venv\Scripts\ruff.exe" check "%~dp0backend"
+call "%PYTHON%" -m ruff check "%~dp0backend"
 if errorlevel 1 exit /b %errorlevel%
-call "%~dp0backend\.venv\Scripts\ruff.exe" format --check "%~dp0backend"
+call "%PYTHON%" -m ruff format --check "%~dp0backend"
 if errorlevel 1 exit /b %errorlevel%
 echo Running frontend lint and typecheck...
 cd /d "%~dp0frontend"
@@ -37,7 +49,7 @@ exit /b 0
 
 :test
 echo Running backend tests...
-call "%~dp0backend\.venv\Scripts\pytest.exe" -m "not live" -q
+call "%PYTHON%" -m pytest -m "not live" -q
 if errorlevel 1 exit /b %errorlevel%
 echo Running frontend tests...
 cd /d "%~dp0frontend"
@@ -48,13 +60,14 @@ exit /b 0
 
 :test_live
 echo Running backend live tests...
-call "%~dp0backend\.venv\Scripts\pytest.exe" -m live -q
+call "%PYTHON%" -m pytest -m live -rs
 if errorlevel 1 exit /b %errorlevel%
 exit /b 0
 
 :e2e
 echo Running frontend e2e tests...
-cd /d "%~dp0frontend" && npm run e2e
+cd /d "%~dp0frontend"
+call npm run e2e
 if errorlevel 1 exit /b %errorlevel%
 cd /d "%~dp0"
 exit /b 0

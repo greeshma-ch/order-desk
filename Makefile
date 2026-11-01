@@ -8,6 +8,6 @@ test:
 > cd backend && pytest -m "not live" -q
 > cd frontend && npm run test -- --run
 test-live:
-> cd backend && pytest -m live -q
+> cd backend && pytest -m live -rs
 e2e:
 > cd frontend && npm run e2e
