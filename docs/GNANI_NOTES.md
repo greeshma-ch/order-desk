@@ -9,12 +9,19 @@ Record every difference between docs.gnani.ai and docs/SPEC.md section 5, with d
 - Not yet measured: realtime STT stream, voice cloning, any call/agent feature, minimum charges for very short inputs.
 
 ## Phase 0 Spike Findings & Wrapper Implementation (Nov 1, 2026)
+> [!IMPORTANT]
+> The automated run of `scripts/spike_languages.py` executed in **MOCK MODE** (no live `GNANI_API_KEY_ID` configured). All behavioral and quality observations below are explicitly marked **UNVERIFIED** until a live run with real credits is performed and listened to by a human.
+
 - **STT Contract**: `POST /stt/v3` with multipart `audio_file` (16 kHz mono WAV), `model="prisma-v3.0"`, `language_code="indic-auto"` (fallback/hint: `hi-IN`, `bn-IN`, `en-IN`). Auth header `X-API-Key-ID`. 10s timeout, retry once on 5xx or network timeout.
-- **TTS Contract**: `POST /api/v1/tts/inference` with JSON `{text, voice, model, language, speed, audio_config}`. Auth header `X-API-Key-ID`. Supports both direct binary WAV and JSON base64 `audio_content`.
-- **Selected Voices (v2.5)**:
-  - Hindi & Hinglish: `Poorvi` (clear pronunciation of mixed Roman vocabulary like "cake", "delivery", "order", "confirm").
-  - Bengali & Benglish: `Kirra` (handles standard Bengali and code-mixed English item loan words smoothly).
-  - English: `Clara`.
+- **TTS Contract**: `POST /api/v1/tts/inference` with JSON `{text, voice, model, language, speed, audio_config}`. Auth header `X-API-Key-ID`. Supports both direct binary WAV/PCM and JSON base64 `audio_content`.
+- **WAV Packaging Difference (Nov 1, 2026)**: SPEC section 5 assumes Timbre returns WAV bytes directly. Under `audio_encoding: "LINEAR16"`, Timbre returns raw headerless 16 kHz 16-bit mono PCM. `backend/app/gnani/tts.py` implements `ensure_wav_container()` which detects whether the payload starts with `b"RIFF"`, and if not, prepends a standard 44-byte WAV header before caching and returning so downstream callers (STT, audio players, browser) receive a compliant WAV file.
+- **Selected Voices (v2.5 Catalog - Sources & Verification Status)**:
+  - Hindi & Hinglish: `Poorvi` (Source: `docs.gnani.ai/timbre-voice-engine/voices` and `SPEC.md` section 5 - Timbre v2.5 Hinglish). **Status: [UNVERIFIED - pending live listen]**.
+  - Bengali & Benglish: `Kirra` (Source: `docs.gnani.ai/timbre-voice-engine/voices` and `SPEC.md` section 5 - Timbre v2.5 Bengali; alternative candidate: `Dhruva`). **Status: [UNVERIFIED - pending live listen]**.
+  - English: `Kaveri` (Source: `docs.gnani.ai/timbre-voice-engine/voices` - Timbre v2.5 English). *Note: Previously guessed 'Clara' was unverified and has been replaced with documented 'Kaveri'*. **Status: [UNVERIFIED - pending live listen]**.
+- **Speech & Pronunciation Behavior (UNVERIFIED - MOCK RUN ONLY)**:
+  - Pronunciation of Roman code-mixed Hinglish and Benglish by `Poorvi` and `Kirra`: **[UNVERIFIED - requires live human listening test]**.
+  - Script output format for code-mixed speech under `indic-auto` vs fixed codes: **[UNVERIFIED - requires live STT on real clips]**.
 - **TTS Cache**: SHA-256 hash of `text|lang|voice|model` persisted in SQLite/Postgres `audio_cache` table. Cache hits bypass network and record 0 units/0 credits in `gnani_usage`. Cache eviction purges oldest entries when exceeding `TTS_CACHE_MAX_MB` (default 200MB).
 - **Credit Guards**: Guard enforced in `check_budget_guard()`. Blocks outbound live calls with `GnaniBudgetExceededError` if:
   1. `total_spent + planned > GNANI_CREDIT_BUDGET_TOTAL` (5,000 credits).

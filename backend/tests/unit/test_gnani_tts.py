@@ -178,6 +178,28 @@ def test_tts_budget_exceeded(db_session: Session, test_settings: Settings):
 
 
 @pytest.mark.unit
+@respx.mock
+def test_tts_raw_pcm_is_wrapped_in_wav_container(db_session: Session, test_settings: Settings):
+    # Headerless 16kHz 16-bit mono PCM bytes
+    raw_pcm = b"\x00\x00" * 1600
+    respx.post(f"{test_settings.GNANI_BASE_URL}/api/v1/tts/inference").respond(
+        200,
+        content=raw_pcm,
+        headers={"Content-Type": "application/octet-stream"},
+    )
+
+    audio = tts(
+        text="Test raw PCM",
+        lang="hi",
+        db=db_session,
+        settings=test_settings,
+    )
+    assert audio.startswith(b"RIFF")
+    assert b"WAVE" in audio[:12]
+    assert len(audio) > len(raw_pcm)
+
+
+@pytest.mark.unit
 def test_tts_cache_eviction_when_exceeding_limit(db_session: Session):
     # Add dummy entries
     db_session.add(AudioCache(key="key1", wav_bytes=b"x" * 600, size=600))

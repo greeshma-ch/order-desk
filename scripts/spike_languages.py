@@ -89,7 +89,7 @@ SPIKE_SENTENCES = [
     {
         "id": "en_1",
         "lang": "en",
-        "voice": "Clara",
+        "voice": "Kaveri",
         "text": "Your order for two plates of momos has been confirmed and is being prepared.",
     },
 ]

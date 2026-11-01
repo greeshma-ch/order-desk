@@ -1,5 +1,7 @@
 import base64
 import hashlib
+import io
+import wave
 
 import httpx
 from backend.app.config import Settings, get_settings
@@ -14,16 +16,37 @@ from backend.app.gnani.ledger import calculate_tts_cost, check_budget_guard, rec
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-# Candidate voices based on docs/SPEC.md section 5
+# Candidate voices based on docs/SPEC.md section 5 and docs.gnani.ai Timbre catalog
 DEFAULT_VOICES = {
     "hi": "Poorvi",
     "bn": "Kirra",
-    "en": "Clara",
+    "en": "Kaveri",
     "hinglish": "Poorvi",
     "benglish": "Kirra",
 }
 
 DEFAULT_MODEL = "timbre-v2.5"
+
+
+def ensure_wav_container(
+    audio_bytes: bytes,
+    sample_rate: int = 16000,
+    channels: int = 1,
+    sampwidth: int = 2,
+) -> bytes:
+    """Ensures audio has a valid RIFF/WAV header.
+
+    If Gnani Timbre returns headerless LINEAR16 PCM bytes, wraps them in a valid WAV container.
+    """
+    if audio_bytes.startswith(b"RIFF"):
+        return audio_bytes
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as wf:
+        wf.setnchannels(channels)
+        wf.setsampwidth(sampwidth)
+        wf.setframerate(sample_rate)
+        wf.writeframes(audio_bytes)
+    return buf.getvalue()
 
 
 def get_cache_key(text: str, lang: str, voice: str, model: str) -> str:
@@ -182,6 +205,8 @@ def tts(
             raise GnaniServerError(f"Failed to parse audio from JSON TTS response: {exc}")
     else:
         wav_bytes = response.content
+
+    wav_bytes = ensure_wav_container(wav_bytes)
 
     # 4. Save to Cache & Ledger
     if db is not None:
