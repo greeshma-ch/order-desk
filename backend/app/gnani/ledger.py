@@ -2,9 +2,13 @@ from datetime import datetime, time, timezone
 
 from backend.app.config import Settings, get_settings
 from backend.app.db.models import GnaniUsage, utc_now
-from backend.app.gnani.exceptions import GnaniBudgetExceededError
+from backend.app.gnani.exceptions import EstimatorSanityError, GnaniBudgetExceededError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
+
+# Mock and spike calls are synthetic/exploratory and excluded from live spent totals
+EXCLUDED_FROM_SPENT = ("mock", "spike")
+MAX_SINGLE_CALL_CREDITS = 50.0
 
 
 def calculate_stt_cost(duration_seconds: float, settings: Settings | None = None) -> float:
@@ -26,12 +30,21 @@ def check_budget_guard(
     planned_credits: float = 0.0,
     settings: Settings | None = None,
 ) -> None:
-    """Checks whether the planned call exceeds total budget, reserve buffer, or daily cap."""
+    """Checks whether the planned call exceeds sanity limits, total budget, reserve buffer, or daily cap."""
     if settings is None:
         settings = get_settings()
 
-    # Total spent credits
-    total_spent_query = select(func.coalesce(func.sum(GnaniUsage.est_credits), 0.0))
+    # 0. Sanity guard: single planned call exceeding 50 credits indicates corrupt duration/text
+    if planned_credits > MAX_SINGLE_CALL_CREDITS:
+        raise EstimatorSanityError(
+            f"Planned Gnani call cost sanity check failed: {planned_credits:.2f} credits exceeds the "
+            f"{MAX_SINGLE_CALL_CREDITS:.1f} max per-call sanity threshold. Check audio duration or character count."
+        )
+
+    # Total spent credits (mock and spike calls excluded)
+    total_spent_query = select(func.coalesce(func.sum(GnaniUsage.est_credits), 0.0)).where(
+        GnaniUsage.source.notin_(EXCLUDED_FROM_SPENT)
+    )
     total_spent: float = float(db.execute(total_spent_query).scalar_one())
 
     # 1. Total budget exceeded
@@ -57,7 +70,8 @@ def check_budget_guard(
         today_start_utc = today_start_local.astimezone(timezone.utc)
 
         today_spent_query = select(func.coalesce(func.sum(GnaniUsage.est_credits), 0.0)).where(
-            GnaniUsage.at >= today_start_utc
+            GnaniUsage.at >= today_start_utc,
+            GnaniUsage.source.notin_(EXCLUDED_FROM_SPENT),
         )
         today_spent: float = float(db.execute(today_spent_query).scalar_one())
 
@@ -92,14 +106,16 @@ def record_usage(
 
 
 def get_credit_summary(db: Session, settings: Settings | None = None) -> dict:
-    """Returns credit summary: spent, remaining, by source, total cache hits."""
+    """Returns credit summary: spent, remaining, by source, total cache hits, and dashboard balance."""
     if settings is None:
         settings = get_settings()
 
-    total_spent_q = select(func.coalesce(func.sum(GnaniUsage.est_credits), 0.0))
+    total_spent_q = select(func.coalesce(func.sum(GnaniUsage.est_credits), 0.0)).where(
+        GnaniUsage.source.notin_(EXCLUDED_FROM_SPENT)
+    )
     total_spent: float = float(db.execute(total_spent_q).scalar_one())
 
-    # Spent by source
+    # Spent by source (reports all sources including mock and spike for auditing)
     by_source_q = select(
         GnaniUsage.source, func.coalesce(func.sum(GnaniUsage.est_credits), 0.0)
     ).group_by(GnaniUsage.source)
@@ -117,6 +133,7 @@ def get_credit_summary(db: Session, settings: Settings | None = None) -> dict:
         "daily_cap": settings.GNANI_DAILY_CREDIT_CAP,
         "total_spent": round(total_spent, 4),
         "remaining": round(remaining, 4),
+        "dashboard_balance": settings.GNANI_DASHBOARD_BALANCE,
         "cache_hits": cache_hits,
         "spent_by_source": by_source,
     }

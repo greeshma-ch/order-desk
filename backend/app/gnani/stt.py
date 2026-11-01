@@ -27,14 +27,8 @@ def get_audio_duration(audio_bytes: bytes) -> float:
         with wave.open(io.BytesIO(audio_bytes), "rb") as wf:
             frames = wf.getnframes()
             rate = wf.getframerate()
-            nchannels = wf.getnchannels()
-            sampwidth = wf.getsampwidth()
-            frame_size = nchannels * sampwidth
-            if frame_size > 0 and rate > 0:
-                # Guard against streaming / unfinalized 0xFFFFFFFF chunk size
-                max_frames = len(audio_bytes) // frame_size
-                actual_frames = min(frames, max_frames)
-                return max(0.1, round(actual_frames / float(rate), 2))
+            if rate > 0:
+                return round(frames / float(rate), 2)
     except Exception:
         pass
     # Fallback assuming 16kHz, 16-bit mono PCM (32000 bytes/sec)

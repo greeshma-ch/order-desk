@@ -38,3 +38,9 @@ class GnaniRateLimitError(GnaniError):
     """Raised when rate limit is exceeded (e.g. HTTP 429 after retries or token bucket exhausted)."""
 
     pass
+
+
+class EstimatorSanityError(GnaniError):
+    """Raised when a single planned Gnani operation has an estimated cost above 50 credits."""
+
+    pass

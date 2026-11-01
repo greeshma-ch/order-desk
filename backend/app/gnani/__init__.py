@@ -1,4 +1,5 @@
 from backend.app.gnani.exceptions import (
+    EstimatorSanityError,
     GnaniAuthError,
     GnaniBudgetExceededError,
     GnaniClientError,
@@ -32,6 +33,7 @@ __all__ = [
     "GnaniClientError",
     "GnaniBudgetExceededError",
     "GnaniRateLimitError",
+    "EstimatorSanityError",
     "TokenBucket",
     "get_stt_rate_limiter",
     "get_tts_rate_limiter",

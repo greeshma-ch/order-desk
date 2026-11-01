@@ -1,6 +1,6 @@
 import pytest
 from backend.app.config import Settings
-from backend.app.gnani.exceptions import GnaniBudgetExceededError
+from backend.app.gnani.exceptions import EstimatorSanityError, GnaniBudgetExceededError
 from backend.app.gnani.ledger import (
     calculate_stt_cost,
     calculate_tts_cost,
@@ -8,6 +8,7 @@ from backend.app.gnani.ledger import (
     get_credit_summary,
     record_usage,
 )
+from scripts.reset_ledger import reset_ledger
 from sqlalchemy.orm import Session
 
 
@@ -114,17 +115,91 @@ def test_get_credit_summary(db_session: Session):
         GNANI_CREDIT_BUDGET_TOTAL=1000.0,
         GNANI_CREDIT_RESERVE=100.0,
         GNANI_DAILY_CREDIT_CAP=50.0,
+        GNANI_DASHBOARD_BALANCE=4998.50,
     )
 
+    # Spike rows tracked by source but excluded from live spent total
     record_usage(db_session, kind="stt", units=60.0, est_credits=0.50, source="spike")
-    record_usage(db_session, kind="tts", units=100.0, est_credits=0.27, source="spike")
-    record_usage(db_session, kind="tts", units=0.0, est_credits=0.0, source="spike", cache_hit=True)
+    # Live row included in spent total
+    record_usage(db_session, kind="tts", units=100.0, est_credits=0.27, source="live_test")
+    record_usage(
+        db_session, kind="tts", units=0.0, est_credits=0.0, source="live_test", cache_hit=True
+    )
 
     summary = get_credit_summary(db_session, settings)
     assert summary["budget_total"] == 1000.0
     assert summary["credit_reserve"] == 100.0
     assert summary["daily_cap"] == 50.0
-    assert summary["total_spent"] == 0.77
-    assert summary["remaining"] == 999.23
+    assert summary["total_spent"] == 0.27  # Only live_test counted in spent
+    assert summary["remaining"] == 999.73
+    assert summary["dashboard_balance"] == 4998.50
     assert summary["cache_hits"] == 1
-    assert summary["spent_by_source"] == {"spike": 0.77}
+    assert summary["spent_by_source"] == {"spike": 0.50, "live_test": 0.27}
+
+
+@pytest.mark.unit
+def test_mock_and_spike_rows_excluded_from_spent_total(db_session: Session):
+    """Confirms mock and spike usage records do not consume the budget guard."""
+    settings = Settings(
+        GNANI_CREDIT_BUDGET_TOTAL=100.0,
+        GNANI_CREDIT_RESERVE=10.0,
+    )
+
+    # Record 95 credits under 'mock' and 'spike'
+    record_usage(db_session, kind="stt", units=1000, est_credits=50.0, source="mock")
+    record_usage(db_session, kind="tts", units=10000, est_credits=45.0, source="spike")
+
+    # Spent total should be 0.0, not 95.0
+    summary = get_credit_summary(db_session, settings)
+    assert summary["total_spent"] == 0.0
+    assert summary["remaining"] == 100.0
+
+    # Budget guard passes because mock/spike is excluded
+    check_budget_guard(db_session, planned_credits=5.0, settings=settings)
+
+    # Now add 85 credits of real live usage: total spent = 85
+    record_usage(db_session, kind="tts", units=1000, est_credits=85.0, source="live_test")
+    summary2 = get_credit_summary(db_session, settings)
+    assert summary2["total_spent"] == 85.0
+
+    # Planned 10 credits -> remaining 5 < reserve 10 -> raises reserve error
+    with pytest.raises(GnaniBudgetExceededError):
+        check_budget_guard(db_session, planned_credits=10.0, settings=settings)
+
+
+@pytest.mark.unit
+def test_estimator_sanity_error_above_50_credits(db_session: Session):
+    """EstimatorSanityError is raised whenever a single planned call exceeds 50 credits."""
+    settings = Settings(
+        GNANI_CREDIT_BUDGET_TOTAL=5000.0,
+        GNANI_CREDIT_RESERVE=500.0,
+    )
+
+    # Planned 49.9 credits -> OK
+    check_budget_guard(db_session, planned_credits=49.9, settings=settings)
+
+    # Planned 50.1 credits -> EstimatorSanityError
+    with pytest.raises(EstimatorSanityError) as exc:
+        check_budget_guard(db_session, planned_credits=50.1, settings=settings)
+    assert "sanity check failed" in str(exc.value).lower()
+    assert "50.0" in str(exc.value)
+
+
+@pytest.mark.unit
+def test_reset_ledger_function(db_session: Session):
+    """reset_ledger utility selectively purges usage records by source or entirely."""
+    record_usage(db_session, kind="stt", units=10.0, est_credits=0.1, source="spike")
+    record_usage(db_session, kind="stt", units=20.0, est_credits=0.2, source="live_test")
+
+    assert get_credit_summary(db_session)["spent_by_source"] == {"spike": 0.1, "live_test": 0.2}
+
+    # Reset only 'spike' rows
+    counts = reset_ledger(db_session, source="spike")
+    assert counts["deleted_usage"] == 1
+    assert "spike" not in get_credit_summary(db_session)["spent_by_source"]
+    assert get_credit_summary(db_session)["spent_by_source"] == {"live_test": 0.2}
+
+    # Reset all remaining
+    counts_all = reset_ledger(db_session)
+    assert counts_all["deleted_usage"] == 1
+    assert get_credit_summary(db_session)["spent_by_source"] == {}

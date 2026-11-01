@@ -32,6 +32,7 @@ class Settings(BaseSettings):
     GNANI_COST_STT_PER_MIN: float = 0.45
     GNANI_RATE_LIMIT_STT_RPM: int = 50
     GNANI_RATE_LIMIT_TTS_RPM: int = 50
+    GNANI_DASHBOARD_BALANCE: float | None = None
 
     DEMO_MODE: bool = False
     TTS_CACHE_MAX_MB: int = 200
@@ -62,7 +63,12 @@ class Settings(BaseSettings):
     CALLS_ENABLED: bool = False
     CALL_ALLOWLIST: str = ""
 
-    @field_validator("GNANI_DAILY_CREDIT_CAP", "GNANI_AGENT_CALL_CAP", mode="before")
+    @field_validator(
+        "GNANI_DAILY_CREDIT_CAP",
+        "GNANI_AGENT_CALL_CAP",
+        "GNANI_DASHBOARD_BALANCE",
+        mode="before",
+    )
     @classmethod
     def empty_str_to_none(cls, v: Any) -> Any:
         if isinstance(v, str) and v.strip() == "":
