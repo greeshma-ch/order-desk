@@ -44,7 +44,9 @@ def test_settings() -> Settings:
         GNANI_CREDIT_RESERVE=500.0,
         GNANI_DAILY_CREDIT_CAP=100.0,
         GNANI_COST_TTS_PER_1K_CHARS=2.70,
-        GNANI_COST_STT_PER_MIN=0.50,
+        GNANI_COST_STT_PER_MIN=0.45,
+        GNANI_RATE_LIMIT_STT_RPM=50,
+        GNANI_RATE_LIMIT_TTS_RPM=50,
         TTS_CACHE_MAX_MB=200,
     )
 

@@ -69,6 +69,7 @@ scratch/
 # OS / Editor
 .DS_Store
 Thumbs.db
+*.zip
 .vscode/
 .idea/
 

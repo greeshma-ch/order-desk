@@ -29,7 +29,9 @@ class Settings(BaseSettings):
     GNANI_CREDIT_RESERVE: float = 500.0
     GNANI_DAILY_CREDIT_CAP: float | None = None
     GNANI_COST_TTS_PER_1K_CHARS: float = 2.70
-    GNANI_COST_STT_PER_MIN: float = 0.50
+    GNANI_COST_STT_PER_MIN: float = 0.45
+    GNANI_RATE_LIMIT_STT_RPM: int = 50
+    GNANI_RATE_LIMIT_TTS_RPM: int = 50
 
     DEMO_MODE: bool = False
     TTS_CACHE_MAX_MB: int = 200

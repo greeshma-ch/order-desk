@@ -14,13 +14,16 @@ from sqlalchemy.orm import Session
 @pytest.mark.unit
 def test_budget_math_calculations():
     settings = Settings(
-        GNANI_COST_STT_PER_MIN=0.50,
+        GNANI_COST_STT_PER_MIN=0.45,
         GNANI_COST_TTS_PER_1K_CHARS=2.70,
     )
-    # STT: 60 seconds = 0.50 credits; 30 seconds = 0.25 credits
-    assert calculate_stt_cost(60.0, settings) == 0.50
-    assert calculate_stt_cost(30.0, settings) == 0.25
-    assert calculate_stt_cost(6.0, settings) == 0.05
+    # STT: 60 seconds = 0.45 credits; 30 seconds = 0.225 credits; 6 seconds = 0.045 credits
+    assert calculate_stt_cost(60.0, settings) == 0.45
+    assert calculate_stt_cost(30.0, settings) == 0.225
+    assert calculate_stt_cost(6.0, settings) == 0.045
+
+    # SPEC sec 17: Dashboard rounds usage up slightly; tests tolerate +/-0.02
+    assert calculate_stt_cost(6.0, settings) == pytest.approx(0.05, abs=0.02)
 
     # TTS: 1000 chars = 2.70; 100 chars = 0.27
     assert calculate_tts_cost(1000, settings) == 2.70

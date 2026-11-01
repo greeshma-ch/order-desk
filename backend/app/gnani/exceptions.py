@@ -32,3 +32,9 @@ class GnaniBudgetExceededError(GnaniError):
     """Raised when credit cap, reserve limit, or daily cap is exceeded."""
 
     pass
+
+
+class GnaniRateLimitError(GnaniError):
+    """Raised when rate limit is exceeded (e.g. HTTP 429 after retries or token bucket exhausted)."""
+
+    pass

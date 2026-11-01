@@ -1,12 +1,18 @@
 # Gnani notes (agents append here)
 Record every difference between docs.gnani.ai and docs/SPEC.md section 5, with date. Record measured behaviour: transcript script for mixed speech, supported language codes, voice names, limits, latency, credit cost per call.
 
-## Measured pricing (Oct 31, 2026, playground usage log, 2-decimal rounding)
-- prisma-v3.0: 0.18 min -> 0.09; 0.08 min -> 0.04 (about 0.50 credits/min)
-- timbre-v2.5: 103 chars -> 0.28 (about 2.72 per 1,000 chars)
-- timbre-v3.0: 111 chars -> 0.30 (about 2.70 per 1,000 chars)
-- 1 credit = INR 1. Starting balance 5,000.00; 4,999.29 after these four calls.
-- Not yet measured: realtime STT stream, voice cloning, any call/agent feature, minimum charges for very short inputs.
+## Measured & Official Pricing (Updated Nov 1, 2026 per SPEC section 17)
+- **Official STT Pricing** (REST, WebSocket, batch): 27 credits per hour = 0.45 credits per minute (reconciled from playground observation of 0.50).
+- **Official TTS Pricing**: 27 credits per 10,000 characters = 2.70 credits per 1,000 characters.
+- **Usage Tolerance**: Dashboard rounds usage up slightly; tests must tolerate +/-0.02.
+- **Rate Limits**: 60 requests per minute shared between STT REST, STT batch, and TTS (shared per key); 20 concurrent WebSocket sessions.
+- **Token Bucket**: Client wrappers enforce a shared token bucket defaulting to 50 RPM for STT and 50 RPM for TTS with exponential backoff on HTTP 429 raising `GnaniRateLimitError`.
+- Playground usage log (Oct 31, 2026, 2-decimal rounding):
+  - prisma-v3.0: 0.18 min -> 0.09; 0.08 min -> 0.04
+  - timbre-v2.5: 103 chars -> 0.28 (~2.72 per 1,000 chars)
+  - timbre-v3.0: 111 chars -> 0.30 (~2.70 per 1,000 chars)
+- 1 credit = INR 1. Starting balance 5,000.00; 4,999.29 after four playground calls.
+- Separate Gnani Agents pool: 20 credits (unit unknown, cost per call to be measured in Phase 3b).
 
 ## Phase 0 Spike Findings & Wrapper Implementation (Nov 1, 2026)
 > [!IMPORTANT]
@@ -14,7 +20,7 @@ Record every difference between docs.gnani.ai and docs/SPEC.md section 5, with d
 
 - **STT Contract**: `POST /stt/v3` with multipart `audio_file` (16 kHz mono WAV), `model="prisma-v3.0"`, `language_code="indic-auto"` (fallback/hint: `hi-IN`, `bn-IN`, `en-IN`). Auth header `X-API-Key-ID`. 10s timeout, retry once on 5xx or network timeout.
 - **TTS Contract**: `POST /api/v1/tts/inference` with JSON `{text, voice, model, language, speed, audio_config}`. Auth header `X-API-Key-ID`. Supports both direct binary WAV/PCM and JSON base64 `audio_content`.
-- **WAV Packaging Difference (Nov 1, 2026)**: SPEC section 5 assumes Timbre returns WAV bytes directly. Under `audio_encoding: "LINEAR16"`, Timbre returns raw headerless 16 kHz 16-bit mono PCM. `backend/app/gnani/tts.py` implements `ensure_wav_container()` which detects whether the payload starts with `b"RIFF"`, and if not, prepends a standard 44-byte WAV header before caching and returning so downstream callers (STT, audio players, browser) receive a compliant WAV file.
+- **WAV Packaging & Streaming Header Difference (Nov 1, 2026)**: SPEC section 5 assumes Timbre returns standard finalized WAV bytes. In reality, Timbre returns WAV bytes with streaming/unfinalized `0xFFFFFFFF` (-1) sizes in both the RIFF chunk header (bytes 4..8) and data chunk header (bytes 40..44). When read by Python's standard `wave` module, `wave.getnframes()` reported 2,147,483,647 frames (37 hours duration / ~1,000 credits for a 0.8s clip!). `backend/app/gnani/tts.py:ensure_wav_container()` patches these headers with the actual byte length, and `backend/app/gnani/stt.py:get_audio_duration()` guards against `0xFFFFFFFF` by capping `frames` to `len(audio_bytes) // frame_size`, calculating true clip duration accurately.
 - **Selected Voices (v2.5 Catalog - Sources & Verification Status)**:
   - Hindi & Hinglish: `Poorvi` (Source: `docs.gnani.ai/timbre-voice-engine/voices` and `SPEC.md` section 5 - Timbre v2.5 Hinglish). **Status: [UNVERIFIED - pending live listen]**.
   - Bengali & Benglish: `Kirra` (Source: `docs.gnani.ai/timbre-voice-engine/voices` and `SPEC.md` section 5 - Timbre v2.5 Bengali; alternative candidate: `Dhruva`). **Status: [UNVERIFIED - pending live listen]**.

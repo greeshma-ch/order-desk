@@ -3,6 +3,7 @@ from backend.app.gnani.exceptions import (
     GnaniBudgetExceededError,
     GnaniClientError,
     GnaniError,
+    GnaniRateLimitError,
     GnaniServerError,
     GnaniTimeoutError,
 )
@@ -12,6 +13,11 @@ from backend.app.gnani.ledger import (
     check_budget_guard,
     get_credit_summary,
     record_usage,
+)
+from backend.app.gnani.rate_limiter import (
+    TokenBucket,
+    get_stt_rate_limiter,
+    get_tts_rate_limiter,
 )
 from backend.app.gnani.stt import stt
 from backend.app.gnani.tts import tts
@@ -25,6 +31,10 @@ __all__ = [
     "GnaniServerError",
     "GnaniClientError",
     "GnaniBudgetExceededError",
+    "GnaniRateLimitError",
+    "TokenBucket",
+    "get_stt_rate_limiter",
+    "get_tts_rate_limiter",
     "check_budget_guard",
     "record_usage",
     "get_credit_summary",
