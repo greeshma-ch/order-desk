@@ -38,3 +38,6 @@ docs/
 
 ## Definition of done (any task)
 Code + tests + `make check` green + docs updated if behaviour changed + no secrets + one-line note of what to test by hand.
+
+## Parallel sessions
+Read docs/PARALLEL_SESSIONS.md. Stay inside your owner folders. Never edit shared files (AGENTS.md, CLAUDE.md, docs/SPEC.md, docs/PHASES.md, docs/MANUAL_TESTS.md, Makefile, make.cmd, requirements, .env.example); write requests to docs/OPEN_QUESTIONS.md instead. Live Gnani tests and any real call or WhatsApp send run only when the human sets ALLOW_LIVE=1 for that command; live tests must skip otherwise.
