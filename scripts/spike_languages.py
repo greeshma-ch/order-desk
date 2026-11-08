@@ -16,6 +16,8 @@ import time
 import wave
 from pathlib import Path
 
+import jiwer
+
 # Ensure UTF-8 output on Windows consoles
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -190,6 +192,13 @@ def run_stt_spike(audio_dir: Path, db, settings, mock: bool = False):
             f"Clip: {clip.name} ({len(audio_bytes)} bytes) [Label: {lang_label}, Fixed hint: {fixed_hint}]"
         )
 
+        # Check for optional reference text file (<clip>.txt)
+        ref_file = clip.with_suffix(".txt")
+        ref_text: str | None = None
+        if ref_file.exists():
+            ref_text = ref_file.read_text(encoding="utf-8").strip()
+            print(f"  Reference   : '{ref_text}'")
+
         if mock:
             res_auto = {
                 "text": f"mock transcript for {clip.name}",
@@ -215,17 +224,39 @@ def run_stt_spike(audio_dir: Path, db, settings, mock: bool = False):
                 settings=settings,
             )
 
-        print(f"  indic-auto  -> [{res_auto['detected_lang']}] {res_auto['text']}")
+        auto_metrics_str = ""
+        fixed_metrics_str = ""
+        auto_wer = None
+        auto_cer = None
+        fixed_wer = None
+        fixed_cer = None
+
+        if ref_text:
+            auto_wer = jiwer.wer(ref_text, res_auto["text"])
+            auto_cer = jiwer.cer(ref_text, res_auto["text"])
+            fixed_wer = jiwer.wer(ref_text, res_fixed["text"])
+            fixed_cer = jiwer.cer(ref_text, res_fixed["text"])
+            auto_metrics_str = f" | WER: {auto_wer * 100:.2f}%, CER: {auto_cer * 100:.2f}%"
+            fixed_metrics_str = f" | WER: {fixed_wer * 100:.2f}%, CER: {fixed_cer * 100:.2f}%"
+
         print(
-            f"  fixed({fixed_hint}) -> [{res_fixed['detected_lang']}] {res_fixed['text']}\n"
+            f"  indic-auto  -> detected_language_code: {res_auto['detected_lang']} | text: '{res_auto['text']}'{auto_metrics_str}"
+        )
+        print(
+            f"  fixed({fixed_hint}) -> detected_language_code: {res_fixed['detected_lang']} | text: '{res_fixed['text']}'{fixed_metrics_str}\n"
         )
         results.append(
             {
                 "clip": clip.name,
                 "label": lang_label,
                 "hint": fixed_hint,
+                "reference": ref_text,
                 "auto": res_auto,
                 "fixed": res_fixed,
+                "auto_wer": auto_wer,
+                "auto_cer": auto_cer,
+                "fixed_wer": fixed_wer,
+                "fixed_cer": fixed_cer,
             }
         )
 

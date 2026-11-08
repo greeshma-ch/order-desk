@@ -6,8 +6,8 @@ from backend.app.gnani.exceptions import EstimatorSanityError, GnaniBudgetExceed
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-# Mock and spike calls are synthetic/exploratory and excluded from live spent totals
-EXCLUDED_FROM_SPENT = ("mock", "spike")
+# Mock and dryrun calls are synthetic and excluded from spent totals (live spike rows count)
+EXCLUDED_FROM_SPENT = ("mock", "dryrun")
 MAX_SINGLE_CALL_CREDITS = 50.0
 
 
@@ -127,6 +127,14 @@ def get_credit_summary(db: Session, settings: Settings | None = None) -> dict:
 
     remaining = max(0.0, settings.GNANI_CREDIT_BUDGET_TOTAL - total_spent)
 
+    dashboard_variance_pct: float | None = None
+    if settings.GNANI_DASHBOARD_BALANCE is not None and settings.GNANI_DASHBOARD_BALANCE > 0:
+        dashboard_variance_pct = round(
+            ((remaining - settings.GNANI_DASHBOARD_BALANCE) / settings.GNANI_DASHBOARD_BALANCE)
+            * 100.0,
+            4,
+        )
+
     return {
         "budget_total": settings.GNANI_CREDIT_BUDGET_TOTAL,
         "credit_reserve": settings.GNANI_CREDIT_RESERVE,
@@ -134,6 +142,7 @@ def get_credit_summary(db: Session, settings: Settings | None = None) -> dict:
         "total_spent": round(total_spent, 4),
         "remaining": round(remaining, 4),
         "dashboard_balance": settings.GNANI_DASHBOARD_BALANCE,
+        "dashboard_variance_pct": dashboard_variance_pct,
         "cache_hits": cache_hits,
         "spent_by_source": by_source,
     }

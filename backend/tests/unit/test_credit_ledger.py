@@ -130,35 +130,44 @@ def test_get_credit_summary(db_session: Session):
     assert summary["budget_total"] == 1000.0
     assert summary["credit_reserve"] == 100.0
     assert summary["daily_cap"] == 50.0
-    assert summary["total_spent"] == 0.27  # Only live_test counted in spent
-    assert summary["remaining"] == 999.73
+    # Spike rows now count toward spent (0.50 spike + 0.27 live_test = 0.77)
+    assert summary["total_spent"] == 0.77
+    assert summary["remaining"] == 999.23
     assert summary["dashboard_balance"] == 4998.50
+    assert summary["dashboard_variance_pct"] == pytest.approx(
+        ((999.23 - 4998.50) / 4998.50) * 100.0, abs=0.01
+    )
     assert summary["cache_hits"] == 1
     assert summary["spent_by_source"] == {"spike": 0.50, "live_test": 0.27}
 
 
 @pytest.mark.unit
-def test_mock_and_spike_rows_excluded_from_spent_total(db_session: Session):
-    """Confirms mock and spike usage records do not consume the budget guard."""
+def test_mock_and_dryrun_rows_excluded_from_spent_total(db_session: Session):
+    """Confirms mock and dryrun usage records do not consume the budget guard, but spike rows count."""
     settings = Settings(
         GNANI_CREDIT_BUDGET_TOTAL=100.0,
         GNANI_CREDIT_RESERVE=10.0,
     )
 
-    # Record 95 credits under 'mock' and 'spike'
+    # Record 95 credits under 'mock' and 'dryrun'
     record_usage(db_session, kind="stt", units=1000, est_credits=50.0, source="mock")
-    record_usage(db_session, kind="tts", units=10000, est_credits=45.0, source="spike")
+    record_usage(db_session, kind="tts", units=10000, est_credits=45.0, source="dryrun")
 
     # Spent total should be 0.0, not 95.0
     summary = get_credit_summary(db_session, settings)
     assert summary["total_spent"] == 0.0
     assert summary["remaining"] == 100.0
 
-    # Budget guard passes because mock/spike is excluded
+    # Budget guard passes because mock/dryrun is excluded
     check_budget_guard(db_session, planned_credits=5.0, settings=settings)
 
-    # Now add 85 credits of real live usage: total spent = 85
-    record_usage(db_session, kind="tts", units=1000, est_credits=85.0, source="live_test")
+    # Spike rows count towards spent
+    record_usage(db_session, kind="tts", units=1000, est_credits=15.0, source="spike")
+    summary_spike = get_credit_summary(db_session, settings)
+    assert summary_spike["total_spent"] == 15.0
+
+    # Now add 70 credits of real live usage: total spent = 85 (15 spike + 70 live_test)
+    record_usage(db_session, kind="tts", units=1000, est_credits=70.0, source="live_test")
     summary2 = get_credit_summary(db_session, settings)
     assert summary2["total_spent"] == 85.0
 
