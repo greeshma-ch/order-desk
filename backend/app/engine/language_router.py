@@ -148,4 +148,3 @@ def route_stt(
         "routing_mode": "concurrent_candidates",
         "candidate_scores": {c["hint"]: c["score"] for c in candidates},
     }
-
