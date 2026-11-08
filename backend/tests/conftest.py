@@ -4,6 +4,7 @@ import struct
 import wave
 from collections.abc import Generator
 
+import backend.app.db.models  # noqa: F401
 import pytest
 from backend.app.config import Settings
 from backend.app.db.base import Base
@@ -12,6 +13,7 @@ from backend.app.main import app
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import StaticPool
 
 
 def generate_test_wav(duration_seconds: float = 1.0, sample_rate: int = 16000) -> bytes:
@@ -53,7 +55,11 @@ def test_settings() -> Settings:
 
 @pytest.fixture
 def db_session() -> Generator[Session, None, None]:
-    engine = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False})
+    engine = create_engine(
+        "sqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
     Base.metadata.create_all(bind=engine)
     TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
     session = TestingSessionLocal()

@@ -1,0 +1,15 @@
+# lexicon/templates/bn.yaml
+# Note: Bengali templates flagged for human review.
+templates:
+  ask_item: "আপনি কী অর্ডার করতে চান?" # human_review_needed: true
+  ask_variant: "{item} এর কোন ফ্লেভার বা ভ্যারিয়েন্ট চাই?" # human_review_needed: true
+  ask_weight_or_qty: "{item} কতটা লাগবে?" # human_review_needed: true
+  ask_date: "অর্ডারটি কোন দিনের জন্য লাগবে?" # human_review_needed: true
+  ask_time: "কখন তৈরি বা ডেলিভারি লাগবে?" # human_review_needed: true
+  ask_mode: "এটি পিকআপ করবেন নাকি ডেলিভারি লাগবে?" # human_review_needed: true
+  ask_address: "দয়া করে ডেলিভারির ঠিকানাটি দিন।" # human_review_needed: true
+  read_back: "আপনার অর্ডার: {summary}। এটি কি কনফার্ম করার জন্য ওনারকে পাঠাব?" # human_review_needed: true
+  confirmed_awaiting_owner: "ধন্যবাদ! আপনার অর্ডার ওনারের কাছে পাঠানো হয়েছে।" # human_review_needed: true
+  needs_human: "আমি অর্ডারটি ঠিকভাবে বুঝতে পারছি না। আমাদের প্রতিনিধি শীঘ্রই আপনার সাথে যোগাযোগ করবেন।" # human_review_needed: true
+  item_unavailable: "{item} এখন শেষ। আপনি কি {alternatives} নেবেন?" # human_review_needed: true
+

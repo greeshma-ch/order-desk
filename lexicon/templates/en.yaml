@@ -1,0 +1,14 @@
+# lexicon/templates/en.yaml
+templates:
+  ask_item: "What item would you like to order?"
+  ask_variant: "Which flavour or variant would you like for {item}?"
+  ask_weight_or_qty: "How much {item} would you like (e.g. weight in kg or number of plates/pieces)?"
+  ask_date: "For which date do you need the order?"
+  ask_time: "At what time would you like it ready or delivered?"
+  ask_mode: "Will this order be for pickup or delivery?"
+  ask_address: "Please provide your delivery address."
+  read_back: "Please confirm your order: {summary}. Shall I confirm this with the owner?"
+  confirmed_awaiting_owner: "Thank you! We have sent your order to the owner for confirmation. We will update you shortly."
+  needs_human: "I am having trouble noting down your order details. A team member will assist you shortly."
+  item_unavailable: "{item} is currently unavailable. Would you like to try {alternatives}?"
+

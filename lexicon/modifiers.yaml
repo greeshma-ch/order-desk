@@ -1,0 +1,67 @@
+# lexicon/modifiers.yaml
+# Modifiers for food preparation (spiciness, ingredients, preferences).
+# Indic script items are flagged for human review.
+# Note: includes observed STT variant "ठीका" for "तीखा".
+
+modifiers:
+  less_spicy:
+    canonical: "less_spicy"
+    aliases:
+      - "less spicy"
+      - "not spicy"
+      - "mild"
+      - "thoda kam teekha"
+      - "kam teekha"
+      - "kam mirchi"
+      - "thoda kam mirchi"
+      - "thoda kam jhal"
+      - "kam jhal"
+      - "jhal kom"
+      - "ektu kom jhal"
+      - "कम तीखा"      # human_review_needed: true
+      - "थोड़ा कम तीखा" # human_review_needed: true
+      - "ठीका"         # human_review_needed: true (observed STT error for तीखा)
+      - "थोड़ा कम ठीका" # human_review_needed: true (observed STT error for तीखा)
+      - "ঝাল কম"       # human_review_needed: true
+      - "একটু কম ঝাল"  # human_review_needed: true
+  extra_spicy:
+    canonical: "extra_spicy"
+    aliases:
+      - "extra spicy"
+      - "very spicy"
+      - "spicy"
+      - "zyada teekha"
+      - "tez teekha"
+      - "besi jhal"
+      - "khub jhal"
+      - "ज्यादा तीखा"    # human_review_needed: true
+      - "तेज तीखा"      # human_review_needed: true
+      - "বেশি ঝাল"      # human_review_needed: true
+  no_onion:
+    canonical: "no_onion"
+    aliases:
+      - "no onion"
+      - "without onion"
+      - "bina pyaaz"
+      - "bina pyaz"
+      - "pyaj chada"
+      - "बिना प्याज"     # human_review_needed: true
+      - "পেঁয়াজ ছাড়া"   # human_review_needed: true
+  no_garlic:
+    canonical: "no_garlic"
+    aliases:
+      - "no garlic"
+      - "without garlic"
+      - "bina lehsun"
+      - "roshun chada"
+      - "बिना लहसुन"    # human_review_needed: true
+      - "রসুন ছাড়া"    # human_review_needed: true
+  extra_cheese:
+    canonical: "extra_cheese"
+    aliases:
+      - "extra cheese"
+      - "zyada cheese"
+      - "besi cheese"
+      - "ज्यादा चीज"     # human_review_needed: true
+      - "বেশি চিজ"      # human_review_needed: true
+

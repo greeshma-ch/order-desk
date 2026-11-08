@@ -1,0 +1,40 @@
+# lexicon/owner_verbs.yaml
+# Owner action verbs (stub for Phase 1, used in Phase 2).
+
+verbs:
+  accept:
+    - "accept"
+    - "confirm"
+    - "ho jayega"
+    - "ho jaega"
+    - "kar denge"
+    - "ho jabe"
+    - "ready ho jayega"
+  reject:
+    - "reject"
+    - "cancel"
+    - "nahi ho payega"
+    - "parbo na"
+    - "nahi hoga"
+  unavailable:
+    - "unavailable"
+    - "khatam hai"
+    - "finish"
+    - "sesh"
+    - "nahi hai"
+  ready:
+    - "ready"
+    - "tayyar"
+    - "ready hai"
+    - "toiri"
+  dispatch:
+    - "dispatch"
+    - "nikal chuka"
+    - "delivery boy nikal gaya"
+    - "pathiyechi"
+  delay:
+    - "delay"
+    - "late hoga"
+    - "deri hobe"
+    - "time lagega"
+

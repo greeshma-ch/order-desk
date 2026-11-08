@@ -1,0 +1,72 @@
+# lexicon/fractions.yaml
+# Common fractions and fractional prefixes in Hinglish, English, and observed STT variants.
+# Note: Every Devanagari and Bengali script entry is marked for human review.
+
+standalone_fractions:
+  "half": 0.5
+  "half a": 0.5
+  "quarter": 0.25
+  "one and a half": 1.5
+  "two and a half": 2.5
+  "three quarters": 0.75
+
+  # Hinglish romanized words
+  "aadha": 0.5
+  "adha": 0.5
+  "dedh": 1.5
+  "dhedh": 1.5
+  "dhai": 2.5
+  "dhai sau": 250.0
+  "arai": 2.5
+
+  # Observed Devanagari words
+  "आधा": 0.5    # human_review_needed: true
+  "डेढ़": 1.5   # human_review_needed: true
+  "ढाई": 2.5    # human_review_needed: true
+  "अढ़ाई": 2.5  # human_review_needed: true
+  "ढाई सौ": 250.0 # human_review_needed: true
+
+  # Observed Bengali words
+  "আধা": 0.5    # human_review_needed: true
+  "দেড়": 1.5   # human_review_needed: true
+  "আড়াই": 2.5  # human_review_needed: true
+
+prefix_modifiers:
+  # sava/सवा: 1.25 alone or adds 0.25 to the number (sava do = 2.25)
+  "sava":
+    mode: "add"
+    val: 0.25
+    default_val: 1.25
+  "sawa":
+    mode: "add"
+    val: 0.25
+    default_val: 1.25
+  "सवा":         # human_review_needed: true
+    mode: "add"
+    val: 0.25
+    default_val: 1.25
+
+  # paune/पौने: 0.75 alone or subtracts 0.25 from the number (paune do = 1.75, paune teen = 2.75)
+  "paune":
+    mode: "subtract"
+    val: 0.25
+    default_val: 0.75
+  "पौने":        # human_review_needed: true
+    mode: "subtract"
+    val: 0.25
+    default_val: 0.75
+
+  # sade/साढ़े: adds 0.5 to numbers >= 3 (sade teen = 3.5, sade char = 4.5)
+  "sade":
+    mode: "add"
+    val: 0.5
+    default_val: 3.5
+  "saade":
+    mode: "add"
+    val: 0.5
+    default_val: 3.5
+  "साढ़े":       # human_review_needed: true
+    mode: "add"
+    val: 0.5
+    default_val: 3.5
+

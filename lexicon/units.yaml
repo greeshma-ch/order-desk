@@ -1,0 +1,45 @@
+# lexicon/units.yaml
+# Measurement units for bakery and kitchen items.
+# Indic script items are flagged for human review.
+
+units:
+  kg:
+    canonical: "kg"
+    aliases:
+      - "kg"
+      - "kgs"
+      - "kilo"
+      - "kilos"
+      - "kilogram"
+      - "kilograms"
+      - "किलो"      # human_review_needed: true
+      - "किलोग्राम"  # human_review_needed: true
+      - "केজি"       # human_review_needed: true
+      - "কেজির"      # human_review_needed: true
+  gram:
+    canonical: "gram"
+    aliases:
+      - "g"
+      - "gm"
+      - "gms"
+      - "gram"
+      - "grams"
+      - "ग्राम"      # human_review_needed: true
+      - "গ্রাম"      # human_review_needed: true
+  piece:
+    canonical: "piece"
+    aliases:
+      - "piece"
+      - "pieces"
+      - "pc"
+      - "pcs"
+      - "पीस"       # human_review_needed: true
+      - "পিস"       # human_review_needed: true
+  plate:
+    canonical: "plate"
+    aliases:
+      - "plate"
+      - "plates"
+      - "प्लेट"      # human_review_needed: true
+      - "প্লেট"      # human_review_needed: true
+

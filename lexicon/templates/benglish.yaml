@@ -1,0 +1,15 @@
+# lexicon/templates/benglish.yaml
+# Note: Roman Bengali templates flagged for human review.
+templates:
+  ask_item: "Apni ki order korte chan?" # human_review_needed: true
+  ask_variant: "{item} er kon flavour ba variant chai?" # human_review_needed: true
+  ask_weight_or_qty: "{item} kotota lagbe?" # human_review_needed: true
+  ask_date: "Order kon diner jonno lagbe?" # human_review_needed: true
+  ask_time: "Kotar shomoy delivery ba pickup lagbe?" # human_review_needed: true
+  ask_mode: "Eta pickup korben naki delivery lagbe?" # human_review_needed: true
+  ask_address: "Doya kore delivery address ta din." # human_review_needed: true
+  read_back: "Apnar order note kora hoyeche: {summary}. Eta ki owner ke confirm korte pathabo?" # human_review_needed: true
+  confirmed_awaiting_owner: "Dhonnobad! Apnar order owner er kache confirmation er jonno pathano hoyeche." # human_review_needed: true
+  needs_human: "Ami order bujhte parchi na. Amader team theke apnake phone kora hobe." # human_review_needed: true
+  item_unavailable: "{item} ekhon sesh. Apni ki {alternatives} neben?" # human_review_needed: true
+

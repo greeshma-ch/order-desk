@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager
 
 from backend.app.api.admin import router as admin_router
 from backend.app.api.health import router as health_router
+from backend.app.api.simulator import router as simulator_router
 from backend.app.config import get_settings
 from backend.app.db.base import Base
 from backend.app.db.session import engine
@@ -44,6 +45,7 @@ app.add_middleware(
 # Include routers
 app.include_router(health_router, prefix="/api", tags=["Health"])
 app.include_router(admin_router, prefix="/api", tags=["Admin"])
+app.include_router(simulator_router, prefix="/api", tags=["Simulator"])
 
 
 @app.get("/")

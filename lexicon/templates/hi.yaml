@@ -1,0 +1,15 @@
+# lexicon/templates/hi.yaml
+# Note: Devanagari templates flagged for human review.
+templates:
+  ask_item: "आप क्या ऑर्डर करना चाहते हैं?" # human_review_needed: true
+  ask_variant: "{item} का कौन सा फ्लेवर या प्रकार चाहिए?" # human_review_needed: true
+  ask_weight_or_qty: "{item} कितना चाहिए (वजन या मात्रा)?" # human_review_needed: true
+  ask_date: "ऑर्डर किस दिन के लिए चाहिए?" # human_review_needed: true
+  ask_time: "कितने बजे तक तैयार चाहिए?" # human_review_needed: true
+  ask_mode: "यह ऑर्डर पिकअप करेंगे या डिलीवरी चाहिए?" # human_review_needed: true
+  ask_address: "कृपया डिलीवरी का पता बता दीजिए।" # human_review_needed: true
+  read_back: "आपका ऑर्डर नोट कर लिया गया है: {summary}। क्या इसे कन्फर्म करने के लिए भेज दूँ?" # human_review_needed: true
+  confirmed_awaiting_owner: "धन्यवाद! आपका ऑर्डर ओनर के पास भेज दिया गया है।" # human_review_needed: true
+  needs_human: "मैं आपका ऑर्डर ठीक से समझ नहीं पा रहा हूँ। हमारी टीम जल्द ही आपसे संपर्क करेगी।" # human_review_needed: true
+  item_unavailable: "{item} अभी उपलब्ध नहीं है। क्या आप {alternatives} लेना चाहेंगे?" # human_review_needed: true
+

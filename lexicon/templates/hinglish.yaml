@@ -1,0 +1,14 @@
+# lexicon/templates/hinglish.yaml
+templates:
+  ask_item: "Aapko kya order karna hai?"
+  ask_variant: "{item} ka kaun sa flavour ya variant chahiye?"
+  ask_weight_or_qty: "{item} kitna chahiye (jaise weight kg mein ya kitne plate/piece)?"
+  ask_date: "Order kis din ke liye chahiye (aaj, kal ya koi specific date)?"
+  ask_time: "Kitne baje tak ready ya delivery chahiye?"
+  ask_mode: "Yeh order pickup karenge ya delivery chahiye?"
+  ask_address: "Kripya delivery ka address bata dijiye."
+  read_back: "Aapka order note kar liya hai: {summary}. Kya yeh owner ko confirm karne ke liye bhej doon?"
+  confirmed_awaiting_owner: "Shukriya! Aapka order owner ke paas confirmation ke liye bhej diya gaya hai. Hum jaldi hi update denge."
+  needs_human: "Mujhe order note karne mein thodi pareshani ho rahi hai. Humare team member aapse jaldi hi baat karenge."
+  item_unavailable: "{item} abhi khatam hai. Kya aap iski jagah {alternatives} lena chahenge?"
+

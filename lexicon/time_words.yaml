@@ -1,0 +1,111 @@
+# lexicon/time_words.yaml
+# Relative date and time expressions interpreted in Asia/Kolkata timezone.
+# Indic script items are flagged for human review.
+
+days:
+  today:
+    offset_days: 0
+    aliases:
+      - "today"
+      - "aaj"
+      - "आज"     # human_review_needed: true
+      - "আজ"     # human_review_needed: true
+  tomorrow:
+    offset_days: 1
+    aliases:
+      - "tomorrow"
+      - "kal"
+      - "कल"     # human_review_needed: true
+      - "কাল"    # human_review_needed: true
+  day_after_tomorrow:
+    offset_days: 2
+    aliases:
+      - "day after tomorrow"
+      - "parson"
+      - "parso"
+      - "परसों"   # human_review_needed: true
+      - "परसो"   # human_review_needed: true
+      - "পরশু"   # human_review_needed: true
+
+periods:
+  morning:
+    default_hour: 9
+    is_pm: false
+    aliases:
+      - "morning"
+      - "subah"
+      - "subha"
+      - "am"
+      - "सुबह"   # human_review_needed: true
+      - "সকাল"   # human_review_needed: true
+      - "সকালে"  # human_review_needed: true
+  afternoon:
+    default_hour: 14
+    is_pm: true
+    aliases:
+      - "afternoon"
+      - "dopahar"
+      - "dophar"
+      - "dupur"
+      - "pm"
+      - "दोपहर"  # human_review_needed: true
+      - "দুপুর"  # human_review_needed: true
+      - "দুপুরে" # human_review_needed: true
+  evening:
+    default_hour: 17
+    is_pm: true
+    aliases:
+      - "evening"
+      - "shaam"
+      - "sham"
+      - "bikel"
+      - "pm"
+      - "शाम"    # human_review_needed: true
+      - "বিকেল"  # human_review_needed: true
+      - "বিকেলে" # human_review_needed: true
+      - "সন্ধ্যা" # human_review_needed: true
+  night:
+    default_hour: 20
+    is_pm: true
+    aliases:
+      - "night"
+      - "raat"
+      - "rat"
+      - "pm"
+      - "रात"    # human_review_needed: true
+      - "রাত"    # human_review_needed: true
+      - "রাতে"   # human_review_needed: true
+
+hour_markers:
+  - "baje"
+  - "o'clock"
+  - "oclock"
+  - "am"
+  - "pm"
+  - "बजे"      # human_review_needed: true
+  - "টায়"     # human_review_needed: true
+  - "টা"      # human_review_needed: true
+
+durations:
+  minute:
+    unit: "minute"
+    aliases:
+      - "minute"
+      - "minutes"
+      - "min"
+      - "mins"
+      - "मिनट"   # human_review_needed: true
+      - "মিনিট"  # human_review_needed: true
+  hour:
+    unit: "hour"
+    aliases:
+      - "hour"
+      - "hours"
+      - "hr"
+      - "hrs"
+      - "ghanta"
+      - "ghante"
+      - "ঘণ্টা"   # human_review_needed: true
+      - "ঘন্টা"   # human_review_needed: true
+      - "घंटा"   # human_review_needed: true
+
