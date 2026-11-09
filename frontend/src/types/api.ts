@@ -1,5 +1,5 @@
 // API Types for Order Desk Frontend
-// Based on SPEC Section 12
+// Based on SPEC Section 12 and docs/openapi.json from main
 
 // ============================================
 // Core Enums
@@ -40,6 +40,18 @@ export type MenuCategory = 'bakery' | 'kitchen';
 
 export type MenuUnit = 'piece' | 'kg' | 'plate';
 
+export type OwnerActionType =
+  | 'accept'
+  | 'reject'
+  | 'unavailable'
+  | 'ready'
+  | 'out_for_delivery'
+  | 'ready_and_dispatch'
+  | 'delay'
+  | 'relay'
+  | 'list'
+  | 'summary';
+
 // ============================================
 // Kanban Column Mapping (per user feedback)
 // ============================================
@@ -65,7 +77,7 @@ export function isFlaggedStatus(status: OrderStatus): boolean {
 }
 
 // ============================================
-// API Request/Response Types
+// API Request/Response Types (matching OpenAPI)
 // ============================================
 
 export interface HealthResponse {
@@ -74,55 +86,68 @@ export interface HealthResponse {
   version?: string;
 }
 
-// --- Customer Endpoints ---
-export interface CustomerAudioRequest {
-  audio: Blob;
-  language_hint?: GnaniLanguageHint;
-}
+// --- Customer Endpoints (matching OpenAPI schemas) ---
 
 export interface CustomerTextRequest {
+  business_id?: number;
+  customer_id?: number;
   text: string;
-  language_hint?: LanguageCode;
+  lang_pref?: string;
+  provider_msg_id?: string | null;
 }
 
-export interface CustomerOrderResponse {
-  order_id: string;
-  status: OrderStatus;
-  missing_slots?: string[];
-  clarification_question?: string;
-  readback_text?: string;
+export interface CustomerAudioRequest {
+  file: Blob;
+  business_id?: number;
+  customer_id?: number;
+  lang_pref?: string;
 }
 
-// --- Owner Endpoints ---
-export interface OwnerAudioRequest {
-  audio: Blob;
-  language_hint?: GnaniLanguageHint;
+export interface CustomerDialogueResponse {
+  reply_text: string;
+  reply_audio_base64?: string | null;
+  lang: string;
+  order_id?: number | null;
+  state: string;
+  summary?: string | null;
+  missing_slot?: string | null;
+  clarification_count?: number | null;
 }
+
+// --- Owner Endpoints (matching OpenAPI schemas) ---
 
 export interface OwnerTextRequest {
+  business_id?: number;
   text: string;
+  lang?: string;
 }
 
-export interface OwnerActionRequest {
-  action: 'accept' | 'reject' | 'unavailable' | 'ready' | 'out_for_delivery' | 'ready_and_dispatch' | 'delay' | 'relay' | 'list' | 'summary';
-  order_ref?: string;
-  ready_in_minutes?: number;
-  ready_at?: string; // ISO 8601
-  eta_minutes?: number;
-  rider_name?: string;
-  item_name?: string;
-  reason?: string;
-  free_text?: string;
-  list_filter?: 'pending' | 'today';
+export interface OwnerAudioRequest {
+  file: Blob;
+  business_id?: number;
+  lang?: string;
 }
 
-export interface OwnerActionResponse {
-  success: boolean;
-  readback_text: string;
-  customer_message_preview?: string;
-  needs_confirmation: boolean;
-  outbox_id?: string;
+export interface OrderActionRequest {
+  action: OwnerActionType;
+  ready_at?: string | null; // ISO 8601
+  eta_minutes?: number | null;
+  rider?: string | null;
+  reason?: string | null;
+  item?: string | null;
+  minutes?: number | null;
 }
+
+export interface OwnerCommandResponse {
+  reply_text: string;
+  reply_audio_base64?: string | null;
+  intent: string;
+  order_id?: number | null;
+  outbox_id?: number | null;
+  state?: string | null;
+}
+
+// --- Orders ---
 
 export interface OrderSummary {
   id: string;
@@ -205,6 +230,8 @@ export interface Customer {
   phone_masked: string; // Already masked
 }
 
+// --- Menu ---
+
 export interface MenuItem {
   id: string;
   business_id: string;
@@ -216,6 +243,37 @@ export interface MenuItem {
   prep_minutes: number;
   available: boolean;
   price?: number;
+}
+
+export interface MenuUpdateRequest {
+  name: string;
+  category?: string;
+  unit?: string;
+  prep_minutes?: number;
+  available?: boolean;
+  price_optional?: number | null;
+  aliases?: string[];
+}
+
+// --- Settings ---
+
+export interface BusinessSettings {
+  business_id: string;
+  name: string;
+  type: MenuCategory;
+  config: Record<string, unknown>;
+  auto_send: Record<string, boolean>;
+  timezone: string;
+}
+
+export interface OwnerSettings {
+  language_hints: GnaniLanguageHint[];
+  passcode_set: boolean;
+}
+
+export interface SettingsUpdateRequest {
+  auto_send_json?: string | null;
+  tz?: string | null;
 }
 
 // --- Tracker Endpoint ---
@@ -253,21 +311,6 @@ export interface TrackMessage {
   duration_seconds?: number;
 }
 
-// --- Settings/Menu ---
-export interface BusinessSettings {
-  business_id: string;
-  name: string;
-  type: MenuCategory;
-  config: Record<string, unknown>;
-  auto_send: Record<string, boolean>;
-  timezone: string;
-}
-
-export interface OwnerSettings {
-  language_hints: GnaniLanguageHint[];
-  passcode_set: boolean;
-}
-
 // --- Eval ---
 export interface EvalLatestResponse {
   run_id: string;
@@ -299,16 +342,6 @@ export type OrdersResponse = PaginatedResponse<OrderSummary>;
 export type MenuResponse = PaginatedResponse<MenuItem>;
 
 // ============================================
-// WebSocket / Real-time (Future)
-// ============================================
-
-export interface RealtimeEvent {
-  type: 'order_created' | 'order_updated' | 'order_status_changed' | 'message_sent' | 'reminder_fired';
-  payload: unknown;
-  timestamp: string;
-}
-
-// ============================================
 // Utility Types
 // ============================================
 
@@ -331,8 +364,6 @@ export function getLanguageLabel(code: LanguageCode): LanguageLabel {
 }
 
 export function maskPhone(phone: string): string {
-  // Input: +91 98301 44210 or similar
-  // Output: +91 98XXX XX210 (last 2 digits only)
   const digits = phone.replace(/\D/g, '');
   if (digits.length < 4) return phone;
   const countryCode = digits.startsWith('91') ? '+91 ' : '';
