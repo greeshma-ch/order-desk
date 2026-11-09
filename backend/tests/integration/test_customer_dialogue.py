@@ -189,5 +189,6 @@ def test_customer_dialogue_idempotent_resend(client: TestClient, db_session: Ses
     )
     assert r2.status_code == 200
     res2 = r2.json()
-    assert res2["state"] == "IDEMPOTENT_DUPLICATE"
+    assert res2["state"] == res1["state"]
     assert res2["reply_text"] == res1["reply_text"]
+    assert res2["order_id"] == res1["order_id"]

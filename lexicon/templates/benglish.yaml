@@ -12,6 +12,7 @@ templates:
   confirmed_awaiting_owner: "Dhonnobad! Apnar order owner er kache confirmation er jonno pathano hoyeche." # human_review_needed: true
   needs_human: "Ami order thik moto bujhte parchi na. Amader team member apnake call korbe." # human_review_needed: true
   item_unavailable: "{item} sesh hoye geche. Apni ki er jaygay {alternatives} neben?" # human_review_needed: true
+  item_not_on_menu: "{item} amader menu te nei. Apni ki er jaygay {alternatives} neben?" # human_review_needed: true
   order_confirmed: "Apnar order confirm hoyeche! {ready_time} er moddhe toiri hoye jabe." # human_review_needed: true
   order_rejected: "Dukkhito, apnar order accept kora gelo na." # human_review_needed: true
   order_preparing: "Apnar order toiri kora hocche." # human_review_needed: true

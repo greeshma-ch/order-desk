@@ -37,7 +37,9 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCreditsResponse"
+                }
               }
             }
           }
@@ -755,6 +757,49 @@
         }
       }
     },
+    "/api/track/{token}": {
+      "get": {
+        "tags": [
+          "Tracking"
+        ],
+        "summary": "Get Order Tracking",
+        "description": "Retrieves order tracking details, status timeline, ETA, and voice-message URLs\n\nusing an HMAC-signed expiring token.",
+        "operationId": "get_order_tracking_api_track__token__get",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderTrackResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/": {
       "get": {
         "summary": "Root",
@@ -774,6 +819,80 @@
   },
   "components": {
     "schemas": {
+      "AdminCreditsResponse": {
+        "properties": {
+          "budget_total": {
+            "type": "number",
+            "title": "Budget Total"
+          },
+          "credit_reserve": {
+            "type": "number",
+            "title": "Credit Reserve"
+          },
+          "daily_cap": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Cap"
+          },
+          "total_spent": {
+            "type": "number",
+            "title": "Total Spent"
+          },
+          "remaining": {
+            "type": "number",
+            "title": "Remaining"
+          },
+          "dashboard_balance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dashboard Balance"
+          },
+          "dashboard_variance_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dashboard Variance Pct"
+          },
+          "cache_hits": {
+            "type": "integer",
+            "title": "Cache Hits"
+          },
+          "spent_by_source": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Spent By Source"
+          }
+        },
+        "type": "object",
+        "required": [
+          "budget_total",
+          "credit_reserve",
+          "total_spent",
+          "remaining",
+          "cache_hits",
+          "spent_by_source"
+        ],
+        "title": "AdminCreditsResponse"
+      },
       "Body_handle_customer_audio_api_customer_audio_post": {
         "properties": {
           "file": {
@@ -1064,6 +1183,96 @@
         ],
         "title": "OrderActionRequest"
       },
+      "OrderTrackResponse": {
+        "properties": {
+          "order_id": {
+            "type": "integer",
+            "title": "Order Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "mode": {
+            "type": "string",
+            "title": "Mode"
+          },
+          "address_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address Text"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "eta_ready_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eta Ready At"
+          },
+          "delivery_eta_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery Eta Minutes"
+          },
+          "rider_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rider Name"
+          },
+          "timeline": {
+            "items": {
+              "$ref": "#/components/schemas/TimelineEvent"
+            },
+            "type": "array",
+            "title": "Timeline"
+          },
+          "voice_message_urls": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Voice Message Urls"
+          }
+        },
+        "type": "object",
+        "required": [
+          "order_id",
+          "status",
+          "mode",
+          "created_at",
+          "timeline",
+          "voice_message_urls"
+        ],
+        "title": "OrderTrackResponse"
+      },
       "OwnerCommandResponse": {
         "properties": {
           "reply_text": {
@@ -1282,6 +1491,42 @@
           "state"
         ],
         "title": "SimulatorSendResponse"
+      },
+      "TimelineEvent": {
+        "properties": {
+          "event_type": {
+            "type": "string",
+            "title": "Event Type"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "payload": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payload"
+          }
+        },
+        "type": "object",
+        "required": [
+          "event_type",
+          "at",
+          "description"
+        ],
+        "title": "TimelineEvent"
       },
       "ValidationError": {
         "properties": {

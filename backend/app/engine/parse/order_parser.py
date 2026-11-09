@@ -40,42 +40,72 @@ def extract_cake_message(text: str) -> str | None:
     return None
 
 
-def extract_mode_and_address(text: str) -> tuple[str, str | None]:
-    """Extracts fulfillment mode ('pickup' or 'delivery') and address if delivery."""
+def extract_mode_and_address(text: str) -> tuple[str | None, str | None]:
+    """Extracts fulfillment mode ('pickup' or 'delivery') and address if delivery.
+
+    Does not infer mode if not stated. Does not infer delivery or address from time phrases.
+    """
     s = text.lower()
-    mode = "pickup"
+    mode = None
     address = None
 
-    if re.search(r"\b(?:delivery|deliver|bhej do|bhejna|home delivery|ডেলিভারি)\b", s):
+    if re.search(r"\b(?:delivery|deliver|bhej do|bhejna|home delivery|डिलीवरी|ডেলিভারি)\b", s):
         mode = "delivery"
-    elif re.search(r"\b(?:pickup|pick up|store|shop se|dukaan se|পিকআপ)\b", s):
+    elif re.search(r"\b(?:pickup|pick up|store|shop se|dukaan se|पिकअप|পিকআপ)\b", s):
         mode = "pickup"
 
-    # Address extraction patterns
+    # Address extraction patterns: require explicit address/delivery cue
     addr_patterns = [
-        r"(?:delivery to|delivery at|deliver to|address|at|mein)\s+([A-Za-z0-9\s]+?)(?:\s+(?:mein|par|chahiye|please)|$)",
-        r"\b(Sector\s+\d+\s+[A-Za-z]+)",
+        r"(?:delivery to|delivery at|deliver to|address\s+hai|address\s+is|address|pata\s+hai|pata|thikana)\s*[:,-]?\s*([A-Za-z0-9\s,.-]+?)(?:\s+(?:par|chahiye|please|mein)|$)",
+        r"\b(Sector\s+\d+[^,\n]+)",
         r"\b(House\s+\d+\s+Road\s+\d+)",
-        r"\b([A-Za-z]+\s+Road)",
+        r"\b([A-Za-z0-9\s]+\s+Road\b[^,\n]*)",
+        r"\b(\d+,\s+[A-Za-z0-9\s]+(?:Nagar|Colony|Lane|Street|Para|Chowk))",
     ]
+
+    time_stop_words = {
+        "baje",
+        "tak",
+        "shaam",
+        "subah",
+        "dopahar",
+        "raat",
+        "aaj",
+        "kal",
+        "parson",
+        "today",
+        "tomorrow",
+        "tonight",
+        "morning",
+        "evening",
+        "night",
+        "am",
+        "pm",
+        "minute",
+        "minutes",
+        "mins",
+        "hours",
+        "hour",
+        "home",
+        "store",
+        "pickup",
+        "delivery",
+        "chahiye",
+        "please",
+    }
+
     for pat in addr_patterns:
         m = re.search(pat, text, re.IGNORECASE)
         if m:
             cand = m.group(1).strip()
-            if cand.lower() not in (
-                "home",
-                "store",
-                "pickup",
-                "delivery",
-                "today",
-                "tomorrow",
-                "night",
-                "morning",
-                "evening",
-            ):
-                address = cand
-                mode = "delivery"
-                break
+            cand_words = set(re.findall(r"\w+", cand.lower()))
+            # If candidate consists solely of time/status stop words or digits, reject
+            if cand_words and not cand_words.issubset(time_stop_words):
+                # Ensure it doesn't end with or consist of time markers like '8 baje tak'
+                if not re.search(r"\b(?:\d+\s*baje|\d+:\d+|\d+\s*pm|\d+\s*am)\b", cand.lower()):
+                    address = cand
+                    mode = "delivery"
+                    break
 
     return mode, address
 
@@ -166,6 +196,18 @@ def parse_order_text(
             # Parse quantity & weight specific to this segment
             qty_info = parse_quantity_and_unit(seg)
 
+            item_unit = best_match.get("unit", "piece")
+            w_kg = qty_info.get("weight_kg")
+            w_gram = qty_info.get("weight_gram")
+            qty = qty_info.get("quantity")
+
+            # Respect unit gram/kg for any item if explicitly stated
+            if qty_info.get("unit") in ("kg", "gram"):
+                pass
+            elif item_unit != "kg":
+                # No weight_kg for unit-less numbers on non-kg items
+                w_kg = None
+
             # Check if variant mentioned (e.g. chocolate, vanilla, eggless)
             detected_variant = None
             for var in best_match.get("variants", []):
@@ -182,10 +224,10 @@ def parse_order_text(
                 {
                     "name": best_match["name"],
                     "category": best_match.get("category", "general"),
-                    "unit": best_match.get("unit", "piece"),
-                    "quantity": qty_info.get("quantity"),
-                    "weight_kg": qty_info.get("weight_kg"),
-                    "weight_gram": qty_info.get("weight_gram"),
+                    "unit": item_unit,
+                    "quantity": qty,
+                    "weight_kg": w_kg,
+                    "weight_gram": w_gram,
                     "variant": detected_variant,
                 }
             )
@@ -195,6 +237,16 @@ def parse_order_text(
         best_match, _ = match_item_in_segment(norm_text, menu)
         if best_match is not None:
             qty_info = parse_quantity_and_unit(norm_text)
+            item_unit = best_match.get("unit", "piece")
+            w_kg = qty_info.get("weight_kg")
+            w_gram = qty_info.get("weight_gram")
+            qty = qty_info.get("quantity")
+
+            if qty_info.get("unit") in ("kg", "gram"):
+                pass
+            elif item_unit != "kg":
+                w_kg = None
+
             detected_variant = None
             for var in best_match.get("variants", []):
                 if var.lower() in norm_text:
@@ -210,40 +262,54 @@ def parse_order_text(
                 {
                     "name": best_match["name"],
                     "category": best_match.get("category", "general"),
-                    "unit": best_match.get("unit", "piece"),
-                    "quantity": qty_info.get("quantity"),
-                    "weight_kg": qty_info.get("weight_kg"),
-                    "weight_gram": qty_info.get("weight_gram"),
+                    "unit": item_unit,
+                    "quantity": qty,
+                    "weight_kg": w_kg,
+                    "weight_gram": w_gram,
                     "variant": detected_variant,
                 }
             )
 
-    # Top-level quantity/weight fallback
-    overall_qty = parse_quantity_and_unit(norm_text)
-    order_category = items_parsed[0]["category"] if items_parsed else "bakery"
-
-    # Consolidate duplicate items if any
+    # Consolidate duplicate items if any without TypeError
     consolidated_items: list[dict[str, Any]] = []
     seen_names: dict[str, int] = {}
     for it in items_parsed:
         name = it["name"]
         if name in seen_names:
             idx = seen_names[name]
-            if it.get("quantity"):
-                consolidated_items[idx]["quantity"] = (
-                    consolidated_items[idx].get("quantity", 0) + it["quantity"]
-                )
+            if it.get("quantity") is not None:
+                cur_q = consolidated_items[idx].get("quantity") or 0
+                consolidated_items[idx]["quantity"] = cur_q + it["quantity"]
+            if it.get("weight_kg") is not None:
+                cur_w = consolidated_items[idx].get("weight_kg") or 0.0
+                consolidated_items[idx]["weight_kg"] = cur_w + it["weight_kg"]
+            if it.get("weight_gram") is not None:
+                cur_g = consolidated_items[idx].get("weight_gram") or 0
+                consolidated_items[idx]["weight_gram"] = cur_g + it["weight_gram"]
         else:
             seen_names[name] = len(consolidated_items)
             consolidated_items.append(it)
+
+    # Top-level quantity/weight: apply only when the turn parsed no items
+    if not consolidated_items:
+        overall_qty = parse_quantity_and_unit(norm_text)
+        top_weight_kg = overall_qty.get("weight_kg")
+        top_weight_gram = overall_qty.get("weight_gram")
+        top_quantity = overall_qty.get("quantity")
+    else:
+        top_weight_kg = None
+        top_weight_gram = None
+        top_quantity = None
+
+    order_category = consolidated_items[0]["category"] if consolidated_items else "bakery"
 
     return {
         "raw_text": text,
         "category": order_category,
         "items": consolidated_items,
-        "weight_kg": overall_qty.get("weight_kg"),
-        "weight_gram": overall_qty.get("weight_gram"),
-        "quantity": overall_qty.get("quantity"),
+        "weight_kg": top_weight_kg,
+        "weight_gram": top_weight_gram,
+        "quantity": top_quantity,
         "modifiers": modifiers,
         "target_datetime": time_info.get("target_datetime"),
         "date_offset_days": time_info.get("date_offset_days"),

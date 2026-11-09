@@ -132,6 +132,7 @@ class Order(Base):
     eta_ready_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     delivery_eta_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
     rider_name: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    tracking_token: Mapped[str | None] = mapped_column(String(255), nullable=True)
     lang: Mapped[str] = mapped_column(String(16), default="hinglish", nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, nullable=False

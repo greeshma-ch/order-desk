@@ -74,8 +74,9 @@ def parse_datetime(text: str, base_now: datetime | None = None) -> dict[str, Any
     if m_colon:
         h = int(m_colon.group(1))
         m = int(m_colon.group(2))
-        hour = h
-        minute = m
+        if 0 <= h <= 23 and 0 <= m <= 59:
+            hour = h
+            minute = m
 
     # Pattern B: '5 pm', '11 am', '5 baje', '5টায়', '2টায়'
     if hour is None:
@@ -84,25 +85,30 @@ def parse_datetime(text: str, base_now: datetime | None = None) -> dict[str, Any
             r"\b(\d{1,2})\s*(?:pm|am|baje|o'clock|oclock|बजे|টায়|টা)\b", s, re.IGNORECASE
         )
         if m_marker:
-            hour = int(m_marker.group(1))
-            if "pm" in m_marker.group(0).lower() and hour < 12:
-                hour += 12
-            elif "am" in m_marker.group(0).lower() and hour == 12:
-                hour = 0
+            cand_h = int(m_marker.group(1))
+            if 0 <= cand_h <= 23:
+                hour = cand_h
+                if "pm" in m_marker.group(0).lower() and hour < 12:
+                    hour += 12
+                elif "am" in m_marker.group(0).lower() and hour == 12:
+                    hour = 0
 
     # Pattern C: Word numbers followed by hour markers (e.g. 'paanch baje', 'gyarah baje', 'five pm')
     if hour is None:
         for i, w in enumerate(words):
             if w in lex.hour_markers and i > 0:
                 prev = words[i - 1]
+                cand_val = None
                 if prev in lex.numbers:
-                    hour = lex.numbers[prev]
+                    cand_val = lex.numbers[prev]
+                else:
+                    try:
+                        cand_val = int(prev)
+                    except ValueError:
+                        pass
+                if cand_val is not None and 0 <= cand_val <= 23:
+                    hour = cand_val
                     break
-                try:
-                    hour = int(prev)
-                    break
-                except ValueError:
-                    pass
 
     # Adjust hour using detected period
     if hour is not None:
@@ -110,9 +116,15 @@ def parse_datetime(text: str, base_now: datetime | None = None) -> dict[str, Any
             hour += 12
         elif detected_period == "morning" and hour == 12:
             hour = 0
-        elif detected_period is None and hour >= 1 and hour <= 6:
+        elif detected_period is None and 1 <= hour <= 6:
             # Tier-3 bakery order default: 1-6 without period or am is usually afternoon/evening
             hour += 12
+
+    # Final validation on hour and minute
+    if hour is not None and not (0 <= hour <= 23):
+        hour = None
+    if not (0 <= minute <= 59):
+        minute = 0
 
     target_dt = None
     if target_date is not None or hour is not None:
@@ -124,7 +136,10 @@ def parse_datetime(text: str, base_now: datetime | None = None) -> dict[str, Any
                 17 if detected_period == "evening" else 14 if detected_period == "afternoon" else 10
             )
         )
-        target_dt = datetime(d.year, d.month, d.day, h, minute, 0, tzinfo=IST)
+        try:
+            target_dt = datetime(d.year, d.month, d.day, h, minute, 0, tzinfo=IST)
+        except (ValueError, OverflowError):
+            target_dt = None
 
     return {
         "target_datetime": target_dt,

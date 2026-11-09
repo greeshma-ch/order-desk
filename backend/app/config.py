@@ -20,6 +20,7 @@ class Settings(BaseSettings):
 
     TZ: str = "Asia/Kolkata"
     PUBLIC_BASE_URL: str = "http://localhost:5173"
+    FRONTEND_ORIGIN: str = "http://localhost:5173"
     DATABASE_URL: str = "sqlite:///./dev.db"
 
     # Gnani Speech APIs
@@ -73,6 +74,13 @@ class Settings(BaseSettings):
     def empty_str_to_none(cls, v: Any) -> Any:
         if isinstance(v, str) and v.strip() == "":
             return None
+        return v
+
+    @field_validator("DATABASE_URL", mode="after")
+    @classmethod
+    def normalize_database_url(cls, v: str) -> str:
+        if v.startswith("postgres://"):
+            return v.replace("postgres://", "postgresql://", 1)
         return v
 
     def get_tz(self) -> Any:

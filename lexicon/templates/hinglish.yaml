@@ -11,6 +11,7 @@ templates:
   confirmed_awaiting_owner: "Shukriya! Aapka order owner ke paas confirmation ke liye bhej diya gaya hai. Hum jaldi hi update denge."
   needs_human: "Mujhe order note karne mein thodi pareshani ho rahi hai. Humare team member aapse jaldi hi baat karenge."
   item_unavailable: "{item} abhi khatam hai. Kya aap iski jagah {alternatives} lena chahenge?"
+  item_not_on_menu: "{item} hamare menu mein nahi hai. Kya aap iski jagah {alternatives} lena chahenge?"
   order_confirmed: "Aapka order confirm ho gaya hai! {ready_time} tak ready hoga."
   order_rejected: "Maaf kijiye, aapka order accept nahi ho paya{reason_clause}."
   order_preparing: "Aapka order prepare ho raha hai."

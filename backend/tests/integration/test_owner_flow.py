@@ -80,7 +80,7 @@ class TestOwnerFlowIntegration:
             json={
                 "business_id": 1,
                 "customer_id": 1,
-                "text": "ek kilo chocolate cake kal shaam paanch baje",
+                "text": "ek kilo chocolate cake kal shaam paanch baje pickup",
                 "lang_pref": "hinglish",
             },
         )

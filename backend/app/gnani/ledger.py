@@ -62,6 +62,17 @@ def check_budget_guard(
             f"< reserve {settings.GNANI_CREDIT_RESERVE:.2f}"
         )
 
+    # 2b. Demo slice check (SPEC section 17: demo and judge traffic allocation = 2,000 credits)
+    if settings.DEMO_MODE:
+        demo_spent_q = select(func.coalesce(func.sum(GnaniUsage.est_credits), 0.0)).where(
+            GnaniUsage.source == "demo"
+        )
+        demo_spent: float = float(db.execute(demo_spent_q).scalar_one())
+        if (demo_spent + planned_credits) > 2000.0:
+            raise GnaniBudgetExceededError(
+                f"DEMO_MODE credit slice reached: spent {demo_spent:.2f} + planned {planned_credits:.2f} > 2000.00"
+            )
+
     # 3. Daily cap check
     if settings.GNANI_DAILY_CREDIT_CAP is not None and settings.GNANI_DAILY_CREDIT_CAP > 0:
         tz = settings.get_tz()

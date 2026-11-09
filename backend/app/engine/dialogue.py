@@ -70,7 +70,7 @@ class DialogueSession:
             "quantity": None,
             "items": [],
             "target_datetime": None,
-            "mode": "pickup",
+            "mode": None,
             "address": None,
             "message_on_cake": None,
             "modifiers": [],
@@ -84,6 +84,70 @@ class DialogueSession:
 
 # Global in-memory dialogue sessions for simulator
 _SESSIONS: dict[tuple[int, int], DialogueSession] = {}
+_PROCESSED_IDEMPOTENCY: dict[str, dict[str, Any]] = {}
+
+DIALOGUE_STOP_WORDS = {
+    "ek",
+    "do",
+    "teen",
+    "chaar",
+    "paanch",
+    "one",
+    "two",
+    "three",
+    "four",
+    "five",
+    "kilo",
+    "kg",
+    "gram",
+    "gm",
+    "plate",
+    "plates",
+    "piece",
+    "pieces",
+    "chahiye",
+    "order",
+    "bhejo",
+    "bhejna",
+    "pack",
+    "kar",
+    "karo",
+    "do",
+    "please",
+    "kripya",
+    "aaj",
+    "kal",
+    "parson",
+    "shaam",
+    "subah",
+    "dopahar",
+    "raat",
+    "baje",
+    "tak",
+    "pickup",
+    "delivery",
+    "aur",
+    "and",
+    "mein",
+    "par",
+    "ko",
+    "ke",
+    "ki",
+    "ka",
+    "se",
+    "humko",
+    "mujhe",
+    "lagbe",
+    "dokan",
+    "store",
+}
+
+
+def _finish_response(res: dict[str, Any], provider_msg_id: str | None = None) -> dict[str, Any]:
+    """Helper to register idempotency cache before returning response."""
+    if provider_msg_id:
+        _PROCESSED_IDEMPOTENCY[provider_msg_id] = dict(res)
+    return res
 
 
 def get_or_create_session(
@@ -133,7 +197,7 @@ def format_order_summary(slots: dict[str, Any]) -> str:
     if slots.get("mode") == "delivery":
         addr = f" to {slots['address']}" if slots.get("address") else ""
         parts.append(f"delivery{addr}")
-    else:
+    elif slots.get("mode") == "pickup":
         parts.append("pickup")
 
     if slots.get("message_on_cake"):
@@ -157,19 +221,22 @@ def process_customer_message(
     lang = lang_pref.lower()
     templates = lex.templates.get(lang) or lex.templates.get("hinglish") or {}
 
-    # 1. Idempotency Check: if provider_msg_id already processed, return existing message
+    # 1. Idempotency Check: if provider_msg_id already processed, return original full response
     if provider_msg_id:
+        if provider_msg_id in _PROCESSED_IDEMPOTENCY:
+            return dict(_PROCESSED_IDEMPOTENCY[provider_msg_id])
+
         existing_msg = db.execute(
             select(Message).where(Message.provider_msg_id == provider_msg_id)
         ).scalar_one_or_none()
         if existing_msg is not None:
-            # Fetch corresponding outbound reply
+            # Reconstruct original response
+            session = get_or_create_session(business_id, customer_id, lang)
             outbound_msg = (
                 db.execute(
                     select(Message)
                     .where(
                         Message.business_id == business_id,
-                        Message.order_id == existing_msg.order_id,
                         Message.direction == "out",
                         Message.at >= existing_msg.at,
                     )
@@ -179,12 +246,17 @@ def process_customer_message(
                 .first()
             )
             reply = outbound_msg.text if outbound_msg else "Order received."
-            return {
+            orig_res = {
                 "reply_text": reply,
                 "lang": lang,
-                "order_id": existing_msg.order_id,
-                "state": "IDEMPOTENT_DUPLICATE",
+                "order_id": existing_msg.order_id or session.created_order_id,
+                "state": session.state,
+                "summary": format_order_summary(session.slots),
+                "missing_slot": None,
+                "clarification_count": session.clarification_count,
             }
+            _PROCESSED_IDEMPOTENCY[provider_msg_id] = orig_res
+            return dict(orig_res)
 
     # Record inbound customer message
     in_msg = Message(
@@ -230,7 +302,7 @@ def process_customer_message(
                         }
                     ]
                 ),
-                mode=session.slots.get("mode", "pickup"),
+                mode=session.slots.get("mode") or "pickup",
                 address_text=session.slots.get("address"),
                 requested_at=session.slots.get("target_datetime"),
                 lang=lang,
@@ -238,6 +310,17 @@ def process_customer_message(
                 updated_at=utc_now(),
             )
             db.add(order_row)
+            db.commit()
+            db.refresh(order_row)
+
+            # Mint tracking token
+            from backend.app.config import get_settings
+            from backend.app.engine.tracking import mint_tracking_token
+
+            app_settings = get_settings()
+            order_row.tracking_token = mint_tracking_token(
+                order_row.id, app_settings.SIGNING_SECRET
+            )
             db.commit()
             db.refresh(order_row)
 
@@ -279,13 +362,15 @@ def process_customer_message(
             db.add(out_msg)
             db.commit()
 
-            return {
+            res = {
                 "reply_text": reply_text,
                 "lang": lang,
                 "order_id": order_row.id,
                 "state": "CONFIRMED",
                 "summary": format_order_summary(session.slots),
+                "tracking_token": order_row.tracking_token,
             }
+            return _finish_response(res, provider_msg_id)
 
         elif is_neg:
             session.state = "COLLECTING"
@@ -303,12 +388,13 @@ def process_customer_message(
             )
             db.add(out_msg)
             db.commit()
-            return {
+            res = {
                 "reply_text": reply_text,
                 "lang": lang,
                 "order_id": None,
                 "state": "COLLECTING",
             }
+            return _finish_response(res, provider_msg_id)
 
     # 3. Parse and accumulate slots from utterance
     parsed = parse_order_text(text, menu=menu, base_now=base_now)
@@ -367,10 +453,14 @@ def process_customer_message(
             missing_slot = "weight_or_qty"
         elif not session.slots.get("target_datetime"):
             missing_slot = "time"
+        elif not session.slots.get("mode"):
+            missing_slot = "mode"
         elif session.slots.get("mode") == "delivery" and not session.slots.get("address"):
             missing_slot = "address"
     elif session.category == "kitchen":
-        if session.slots.get("mode") == "delivery" and not session.slots.get("address"):
+        if not session.slots.get("mode"):
+            missing_slot = "mode"
+        elif session.slots.get("mode") == "delivery" and not session.slots.get("address"):
             missing_slot = "address"
 
     # 5. Handle Clarifications / Completion
@@ -395,17 +485,37 @@ def process_customer_message(
             )
             db.add(out_msg)
             db.commit()
-            return {
+            res = {
                 "reply_text": reply_text,
                 "lang": lang,
                 "order_id": None,
                 "state": "NEEDS_HUMAN",
                 "clarification_count": session.clarification_count,
             }
+            return _finish_response(res, provider_msg_id)
 
-        slot_prompt_key = f"ask_{missing_slot}"
-        raw_prompt = templates.get(slot_prompt_key, f"Please specify the {missing_slot}.")
-        reply_text = raw_prompt.format(item=session.slots.get("item_name") or "item")
+        if missing_slot == "item":
+            cand_words = [w for w in re.findall(r"\w+", clean_text) if w not in DIALOGUE_STOP_WORDS]
+            if cand_words:
+                unknown_item = " ".join(cand_words[:3])
+                alts = ", ".join([m["name"] for m in menu[:3]])
+                raw_unavail = templates.get("item_not_on_menu") or templates.get(
+                    "item_unavailable",
+                    "{item} is not on our menu. Would you like to try {alternatives}?",
+                )
+                reply_text = raw_unavail.format(item=unknown_item, alternatives=alts)
+            else:
+                raw_prompt = templates.get("ask_item", "What item would you like to order?")
+                reply_text = raw_prompt.format(item="item")
+        elif missing_slot == "mode":
+            reply_text = templates.get(
+                "ask_mode",
+                "Will this order be for pickup or delivery?",
+            )
+        else:
+            slot_prompt_key = f"ask_{missing_slot}"
+            raw_prompt = templates.get(slot_prompt_key, f"Please specify the {missing_slot}.")
+            reply_text = raw_prompt.format(item=session.slots.get("item_name") or "item")
 
         out_msg = Message(
             business_id=business_id,
@@ -420,7 +530,7 @@ def process_customer_message(
         db.add(out_msg)
         db.commit()
 
-        return {
+        res = {
             "reply_text": reply_text,
             "lang": lang,
             "order_id": None,
@@ -428,6 +538,7 @@ def process_customer_message(
             "missing_slot": missing_slot,
             "clarification_count": session.clarification_count,
         }
+        return _finish_response(res, provider_msg_id)
 
     # All required slots filled: prepare Read-back confirmation
     session.state = "AWAITING_CONFIRMATION"
@@ -451,7 +562,7 @@ def process_customer_message(
     db.add(out_msg)
     db.commit()
 
-    return {
+    res = {
         "reply_text": reply_text,
         "lang": lang,
         "order_id": None,
@@ -459,3 +570,4 @@ def process_customer_message(
         "summary": summary,
         "slots": session.slots,
     }
+    return _finish_response(res, provider_msg_id)

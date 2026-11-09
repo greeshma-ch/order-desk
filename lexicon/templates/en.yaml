@@ -11,6 +11,7 @@ templates:
   confirmed_awaiting_owner: "Thank you! We have sent your order to the owner for confirmation. We will update you shortly."
   needs_human: "I am having trouble noting down your order details. A team member will assist you shortly."
   item_unavailable: "{item} is currently unavailable. Would you like to try {alternatives}?"
+  item_not_on_menu: "{item} is not on our menu. Would you like to try {alternatives}?"
   order_confirmed: "Your order is confirmed! It will be ready by {ready_time}."
   order_rejected: "Sorry, your order could not be accepted{reason_clause}."
   order_preparing: "Your order is being prepared."

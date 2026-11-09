@@ -12,6 +12,7 @@ templates:
   confirmed_awaiting_owner: "धन्यवाद! आपका ऑर्डर ओनर के पास भेज दिया गया है।" # human_review_needed: true
   needs_human: "मैं आपका ऑर्डर ठीक से समझ नहीं पा रहा हूँ। हमारी टीम जल्द ही आपसे संपर्क करेगी।" # human_review_needed: true
   item_unavailable: "{item} अभी उपलब्ध नहीं है। क्या आप {alternatives} लेना चाहेंगे?" # human_review_needed: true
+  item_not_on_menu: "{item} हमारे मेन्यू में नहीं है। क्या आप {alternatives} लेना चाहेंगे?" # human_review_needed: true
   order_confirmed: "आपका ऑर्डर कन्फर्म हो गया है! {ready_time} तक तैयार रहेगा।" # human_review_needed: true
   order_rejected: "क्षमा करें, आपका ऑर्डर स्वीकार नहीं किया जा सका।" # human_review_needed: true
   order_preparing: "आपका ऑर्डर तैयार किया जा रहा है।" # human_review_needed: true
