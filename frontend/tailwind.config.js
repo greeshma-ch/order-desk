@@ -22,10 +22,15 @@ export default {
         },
       },
       fontFamily: {
-        sans: ['Noto Sans', 'Noto Sans Devanagari', 'Noto Sans Bengali', 'system-ui', 'sans-serif'],
+        sans: ['Noto Sans', 'system-ui', 'sans-serif'],
+        devanagari: ['Noto Sans Devanagari', 'Noto Sans', 'system-ui', 'sans-serif'],
+        bengali: ['Noto Sans Bengali', 'Noto Sans', 'system-ui', 'sans-serif'],
+        display: ['Instrument Sans', 'Noto Sans', 'system-ui', 'sans-serif'],
+      },
+      boxShadow: {
+        xs: '0 1px 2px 0 rgb(0 0 0 / 0.05)',
       },
     },
   },
   plugins: [],
 }
-

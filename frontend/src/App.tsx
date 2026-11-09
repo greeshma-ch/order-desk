@@ -1,6 +1,19 @@
+// Main App Component with Routing
 import { useEffect, useState } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
+import { OwnerPanel } from './pages/OwnerPanel';
+import { CustomerTracker } from './pages/CustomerTracker';
 
-export default function App() {
+// MSW Worker - only enable in development
+if (import.meta.env.DEV && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+  import('./mocks/browser').then(({ worker }) => {
+    worker.start({
+      onUnhandledRequest: 'bypass',
+    });
+  });
+}
+
+function HomePage() {
   const [health, setHealth] = useState<string>('checking...');
 
   useEffect(() => {
@@ -35,17 +48,35 @@ export default function App() {
         </div>
 
         <div className="grid grid-cols-2 gap-3 text-sm">
-          <div className="p-4 rounded-xl border border-stone-200 bg-stone-50 text-left">
+          <a href="/owner" className="p-4 rounded-xl border border-stone-200 bg-stone-50 text-left hover:border-orange-300 transition-colors">
             <h2 className="font-semibold text-stone-900 mb-1">Owner Panel</h2>
             <p className="text-xs text-stone-500">Tablet-first kitchen view for live order confirmations.</p>
-          </div>
-          <div className="p-4 rounded-xl border border-stone-200 bg-stone-50 text-left">
+          </a>
+          <a href="/track/demo-token" className="p-4 rounded-xl border border-stone-200 bg-stone-50 text-left hover:border-emerald-300 transition-colors">
             <h2 className="font-semibold text-stone-900 mb-1">Customer Tracker</h2>
             <p className="text-xs text-stone-500">Mobile-first timeline with live spoken updates.</p>
-          </div>
+          </a>
         </div>
       </div>
     </div>
   );
 }
 
+// Type-safe route component for CustomerTracker
+function CustomerTrackerRoute() {
+  const { token } = useParams<{ token: string }>();
+  return <CustomerTracker token={token || ''} />;
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/owner" element={<OwnerPanel />} />
+        <Route path="/track/:token" element={<CustomerTrackerRoute />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </BrowserRouter>
+  );
+}

@@ -3,8 +3,186 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    @apply scroll-smooth;
+  }
+
   body {
-    @apply min-h-screen bg-stone-50 text-stone-900;
+    @apply min-h-screen bg-stone-50 text-stone-900 antialiased font-sans;
+  }
+
+  /* Language-aware font utilities */
+  .font-devanagari {
+    font-family: 'Noto Sans Devanagari', 'Noto Sans', system-ui, sans-serif;
+  }
+
+  .font-bengali {
+    font-family: 'Noto Sans Bengali', 'Noto Sans', system-ui, sans-serif;
+  }
+
+  .font-display {
+    font-family: 'Instrument Sans', 'Noto Sans', system-ui, sans-serif;
+  }
+
+  /* Reduced motion support */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  /* Focus visible for accessibility */
+  :focus-visible {
+    @apply outline-none ring-2 ring-orange-500 ring-offset-2;
+  }
+
+  /* Selection colors */
+  ::selection {
+    @apply bg-orange-200 text-stone-900;
   }
 }
 
+@layer components {
+  /* Button base styles */
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 font-semibold rounded-xl transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .btn-primary {
+    @apply btn px-4 py-2.5 text-sm bg-gradient-to-r from-orange-600 to-orange-700 text-white hover:from-orange-700 hover:to-orange-800 shadow-md shadow-orange-900/20;
+  }
+
+  .btn-secondary {
+    @apply btn px-4 py-2.5 text-sm bg-stone-100 text-stone-900 border border-stone-300 hover:bg-stone-200;
+  }
+
+  .btn-ghost {
+    @apply btn px-3 py-2 text-sm text-stone-700 hover:bg-stone-100;
+  }
+
+  .btn-danger {
+    @apply btn px-4 py-2.5 text-sm bg-gradient-to-r from-rose-600 to-rose-700 text-white hover:from-rose-700 hover:to-rose-800 shadow-md shadow-rose-900/20;
+  }
+
+  .btn-icon {
+    @apply btn p-2;
+  }
+
+  /* Input styles */
+  .input {
+    @apply w-full px-3 py-2 text-sm font-medium bg-white border border-stone-300 rounded-xl placeholder:text-stone-400 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 transition-colors;
+  }
+
+  .textarea {
+    @apply input resize-y min-h-[80px];
+  }
+
+  .select {
+    @apply input appearance-none bg-no-repeat bg-right pr-10;
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
+  }
+
+  /* Badge styles */
+  .badge {
+    @apply inline-flex items-center gap-1.5 px-2 py-0.5 text-xs font-semibold rounded-full border;
+  }
+
+  .badge-pending {
+    @apply badge bg-orange-50 text-orange-700 border-orange-200;
+  }
+
+  .badge-confirmed {
+    @apply badge bg-emerald-50 text-emerald-700 border-emerald-200;
+  }
+
+  .badge-preparing {
+    @apply badge bg-amber-50 text-amber-700 border-amber-200;
+  }
+
+  .badge-ready {
+    @apply badge bg-sky-50 text-sky-700 border-sky-200;
+  }
+
+  .badge-out {
+    @apply badge bg-violet-50 text-violet-700 border-violet-200;
+  }
+
+  .badge-completed {
+    @apply badge bg-stone-50 text-stone-700 border-stone-200;
+  }
+
+  .badge-cancelled {
+    @apply badge bg-rose-50 text-rose-700 border-rose-200;
+  }
+
+  .badge-flagged {
+    @apply badge bg-rose-100 text-rose-800 border-rose-300 animate-pulse;
+  }
+
+  /* Language badge */
+  .lang-badge {
+    @apply inline-flex items-center gap-1.5 px-2 py-0.5 text-[11px] font-semibold rounded-full border;
+  }
+
+  .lang-hinglish { @apply lang-badge bg-amber-100 text-amber-900 border-amber-300; }
+  .lang-benglish { @apply lang-badge bg-orange-100 text-orange-900 border-orange-300; }
+  .lang-hi { @apply lang-badge bg-rose-100 text-rose-900 border-rose-300; }
+  .lang-bn { @apply lang-badge bg-emerald-100 text-emerald-900 border-emerald-300; }
+  .lang-en { @apply lang-badge bg-sky-100 text-sky-900 border-sky-300; }
+
+  /* Channel badge */
+  .channel-badge {
+    @apply inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold border;
+  }
+
+  .channel-wa-voice { @apply channel-badge bg-emerald-50 text-emerald-800 border-emerald-200; }
+  .channel-call { @apply channel-badge bg-blue-50 text-blue-800 border-blue-200; }
+  .channel-wa-text { @apply channel-badge bg-teal-50 text-teal-800 border-teal-200; }
+  .channel-sim { @apply channel-badge bg-amber-50 text-amber-800 border-amber-200; }
+  .channel-dashboard { @apply channel-badge bg-violet-50 text-violet-800 border-violet-200; }
+
+  /* Card base */
+  .card {
+    @apply bg-white rounded-2xl border border-stone-200 shadow-xs;
+  }
+
+  .card-hover {
+    @apply card hover:shadow-sm hover:border-stone-300 transition-shadow;
+  }
+
+  /* Waveform bars */
+  .waveform-bar {
+    @apply flex-1 rounded-full transition-all duration-150;
+  }
+
+  /* Toast */
+  .toast {
+    @apply fixed bottom-6 right-6 z-50 bg-stone-900 text-white px-4 py-3.5 rounded-2xl shadow-2xl border border-emerald-500/40 flex items-start gap-3 max-w-md animate-in duration-200;
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .animate-in {
+    animation: animateIn 0.2s ease-out;
+  }
+
+  @keyframes animateIn {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
