@@ -9,6 +9,23 @@ from backend.app.engine.lexicon_loader import get_lexicon
 from backend.app.engine.normalizer import normalize_text
 
 
+def parse_number(token: str) -> float | None:
+    """Parses a single number token or word into float/int, or None if not a number."""
+    if not token:
+        return None
+    s = normalize_text(token).strip()
+    try:
+        return float(s)
+    except ValueError:
+        pass
+    lex = get_lexicon()
+    if s in lex.numbers:
+        return float(lex.numbers[s])
+    if s in lex.fractions_standalone:
+        return float(lex.fractions_standalone[s])
+    return None
+
+
 def parse_quantity_and_unit(text: str) -> dict[str, Any]:
     """Extracts quantities, weights (kg/gram), and units from normalized text.
 

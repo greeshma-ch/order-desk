@@ -101,3 +101,11 @@ class Lexicon:
 @lru_cache
 def get_lexicon() -> Lexicon:
     return Lexicon()
+
+
+def load_lexicon(kind: str, lang: str = "hinglish") -> dict[str, Any]:
+    """Helper to retrieve lexicon mapping for kind and language."""
+    lex = get_lexicon()
+    if kind == "templates":
+        return {"templates": lex.templates.get(lang.lower(), {})}
+    return {}

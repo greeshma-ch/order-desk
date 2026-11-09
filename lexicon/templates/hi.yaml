@@ -12,4 +12,17 @@ templates:
   confirmed_awaiting_owner: "धन्यवाद! आपका ऑर्डर ओनर के पास भेज दिया गया है।" # human_review_needed: true
   needs_human: "मैं आपका ऑर्डर ठीक से समझ नहीं पा रहा हूँ। हमारी टीम जल्द ही आपसे संपर्क करेगी।" # human_review_needed: true
   item_unavailable: "{item} अभी उपलब्ध नहीं है। क्या आप {alternatives} लेना चाहेंगे?" # human_review_needed: true
-
+  order_confirmed: "आपका ऑर्डर कन्फर्म हो गया है! {ready_time} तक तैयार रहेगा।" # human_review_needed: true
+  order_rejected: "क्षमा करें, आपका ऑर्डर स्वीकार नहीं किया जा सका।" # human_review_needed: true
+  order_preparing: "आपका ऑर्डर तैयार किया जा रहा है।" # human_review_needed: true
+  order_ready_pickup: "आपका ऑर्डर तैयार है! आप पिकअप कर सकते हैं।" # human_review_needed: true
+  order_dispatched: "आपका ऑर्डर डिलीवरी के लिए निकल चुका है! {rider} {eta_minutes} मिनट में डिलीवर कर देगा।" # human_review_needed: true
+  order_delayed: "ऑर्डर में थोड़ा समय लगेगा। नया अनुमानित समय: {eta_minutes} मिनट।" # human_review_needed: true
+  owner_busy_notice: "ओनर अभी व्यस्त हैं, जल्द ही आपको कन्फर्म करेंगे।" # human_review_needed: true
+  owner_readback_accept: "{customer} को बोलूँगा: ऑर्डर कन्फर्म हो गया है, {ready_time} तक तैयार रहेगा। भेज दूँ?" # human_review_needed: true
+  owner_readback_reject: "{customer} को बोलूँगा: ऑर्डर कैंसिल कर दिया गया है। भेज दूँ?" # human_review_needed: true
+  owner_readback_unavailable: "{customer} को बोलूँगा: {item} खत्म है, {alternatives} का सुझाव दूँ? भेज दूँ?" # human_review_needed: true
+  owner_readback_ready: "{customer} को बोलूँगा: ऑर्डर पिकअप के लिए तैयार है। भेज दूँ?" # human_review_needed: true
+  owner_readback_dispatch: "{customer} को बोलूँगा: डिलीवरी बॉय {eta_minutes} मिनट में डिलीवर कर देगा। भेज दूँ?" # human_review_needed: true
+  owner_readback_delay: "{customer} को बोलूँगा: {minutes} मिनट देरी होगी। भेज दूँ?" # human_review_needed: true
+  owner_readback_relay: "{customer} को बोलूँगा: \"{text}\"। भेज दूँ?" # human_review_needed: true

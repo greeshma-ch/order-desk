@@ -17,6 +17,7 @@ from typing import Any
 from backend.app.db.models import Message, Order, OrderEvent, utc_now
 from backend.app.engine.lexicon_loader import get_lexicon
 from backend.app.engine.parse.order_parser import parse_order_text
+from backend.app.engine.reminders import schedule_awaiting_owner_reminders
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -239,6 +240,9 @@ def process_customer_message(
             db.add(order_row)
             db.commit()
             db.refresh(order_row)
+
+            # Schedule owner silence reminders (3 min nudge, 10 min busy notice)
+            schedule_awaiting_owner_reminders(db, order_row)
 
             session.created_order_id = order_row.id
             in_msg.order_id = order_row.id

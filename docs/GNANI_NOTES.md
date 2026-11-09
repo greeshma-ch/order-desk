@@ -47,3 +47,13 @@ Record every difference between docs.gnani.ai and docs/SPEC.md section 5, with d
 - Dashboard "Import an Agent" JSON schema: undocumented. Get it by creating one agent and calling GET /v1/agents/{botId}.
 - Are language codes hi-IN, bn-IN, en-IN accepted for agents? (Get Languages)
 - Do scenario-based agents expose different JSON from prompt-based ones?
+
+## Phase 1 Golden Eval Findings (6 Failing Expanded Cases)
+The Phase 1 golden parser achieved 100% on all seed cases, 100% on the 9 real spike transcripts, and 91.0% (61/67) on the expanded dataset. The 6 failing cases and the root cause for each:
+1. `char pastry pack kar do`: Quantity became 2 instead of 4 because the trailing imperative verb particle "do" ("kar do") collided with number lexicon "do" = 2.
+2. `5 pastry chocolate flavour`: Extracted item as "Chocolate Cake" instead of "Pastry" with variant "chocolate" because "chocolate" matched the alias of "Chocolate Cake" before item "Pastry" could claim it as a flavour.
+3. `dhai sau gram chocolate pastry`: Extracted item as "Chocolate Cake" instead of "Pastry" with weight 250g because "chocolate" greedily bound to "Chocolate Cake".
+4. `bees roti deliver kar do`: Quantity became 2 instead of 20 because the trailing verb "kar do" collided with number "do" = 2.
+5. `four pastries chocolate flavour`: Extracted item as "Chocolate Cake" instead of "Pastry" with variant "chocolate" due to greedy "chocolate" item alias binding.
+6. `pickup tomorrow at 5 pm`: Mode was classified as "delivery" instead of "pickup" because fulfillment mode detection prioritized the delivery regex pattern.
+

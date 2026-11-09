@@ -3,13 +3,26 @@
 templates:
   ask_item: "Apni ki order korte chan?" # human_review_needed: true
   ask_variant: "{item} er kon flavour ba variant chai?" # human_review_needed: true
-  ask_weight_or_qty: "{item} kotota lagbe?" # human_review_needed: true
+  ask_weight_or_qty: "{item} kotota lagbe (weight kg ba piece)?" # human_review_needed: true
   ask_date: "Order kon diner jonno lagbe?" # human_review_needed: true
-  ask_time: "Kotar shomoy delivery ba pickup lagbe?" # human_review_needed: true
-  ask_mode: "Eta pickup korben naki delivery lagbe?" # human_review_needed: true
+  ask_time: "Kototay ready ba delivery lagbe?" # human_review_needed: true
+  ask_mode: "Ei order ta pickup korben na delivery lagbe?" # human_review_needed: true
   ask_address: "Doya kore delivery address ta din." # human_review_needed: true
   read_back: "Apnar order note kora hoyeche: {summary}. Eta ki owner ke confirm korte pathabo?" # human_review_needed: true
   confirmed_awaiting_owner: "Dhonnobad! Apnar order owner er kache confirmation er jonno pathano hoyeche." # human_review_needed: true
-  needs_human: "Ami order bujhte parchi na. Amader team theke apnake phone kora hobe." # human_review_needed: true
-  item_unavailable: "{item} ekhon sesh. Apni ki {alternatives} neben?" # human_review_needed: true
-
+  needs_human: "Ami order thik moto bujhte parchi na. Amader team member apnake call korbe." # human_review_needed: true
+  item_unavailable: "{item} sesh hoye geche. Apni ki er jaygay {alternatives} neben?" # human_review_needed: true
+  order_confirmed: "Apnar order confirm hoyeche! {ready_time} er moddhe toiri hoye jabe." # human_review_needed: true
+  order_rejected: "Dukkhito, apnar order accept kora gelo na." # human_review_needed: true
+  order_preparing: "Apnar order toiri kora hocche." # human_review_needed: true
+  order_ready_pickup: "Apnar order ready! Dokan theke pickup korte paren." # human_review_needed: true
+  order_dispatched: "Apnar order delivery r jonno beriyeche! {rider} {eta_minutes} minute e pouche debe." # human_review_needed: true
+  order_delayed: "Order toiri hote ektu deri hobe. Notun time: {eta_minutes} minute." # human_review_needed: true
+  owner_busy_notice: "Owner ekhon busy achen, ektu por confirm korben." # human_review_needed: true
+  owner_readback_accept: "{customer} ke bolbo: order confirm hoyeche, {ready_time} e ready hobe. Pathiye debo?" # human_review_needed: true
+  owner_readback_reject: "{customer} ke bolbo: order cancel kora hoyeche. Pathiye debo?" # human_review_needed: true
+  owner_readback_unavailable: "{customer} ke bolbo: {item} sesh, {alternatives} bolbo? Pathiye debo?" # human_review_needed: true
+  owner_readback_ready: "{customer} ke bolbo: order pickup er jonno ready. Pathiye debo?" # human_review_needed: true
+  owner_readback_dispatch: "{customer} ke bolbo: delivery boy {eta_minutes} minute e pouche jabe. Pathiye debo?" # human_review_needed: true
+  owner_readback_delay: "{customer} ke bolbo: {minutes} minute deri hobe. Pathiye debo?" # human_review_needed: true
+  owner_readback_relay: "{customer} ke bolbo: \"{text}\". Pathiye debo?" # human_review_needed: true

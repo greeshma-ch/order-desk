@@ -1,15 +1,28 @@
 # lexicon/templates/bn.yaml
-# Note: Bengali templates flagged for human review.
+# Note: Bengali script templates flagged for human review.
 templates:
   ask_item: "আপনি কী অর্ডার করতে চান?" # human_review_needed: true
   ask_variant: "{item} এর কোন ফ্লেভার বা ভ্যারিয়েন্ট চাই?" # human_review_needed: true
-  ask_weight_or_qty: "{item} কতটা লাগবে?" # human_review_needed: true
+  ask_weight_or_qty: "{item} কতটা লাগবে (ওজন কেজি বা সংখ্যা)?" # human_review_needed: true
   ask_date: "অর্ডারটি কোন দিনের জন্য লাগবে?" # human_review_needed: true
-  ask_time: "কখন তৈরি বা ডেলিভারি লাগবে?" # human_review_needed: true
-  ask_mode: "এটি পিকআপ করবেন নাকি ডেলিভারি লাগবে?" # human_review_needed: true
+  ask_time: "ক'টার মধ্যে রেডি বা ডেলিভারি লাগবে?" # human_review_needed: true
+  ask_mode: "অর্ডারটি পিকআপ করবেন না ডেলিভারি লাগবে?" # human_review_needed: true
   ask_address: "দয়া করে ডেলিভারির ঠিকানাটি দিন।" # human_review_needed: true
-  read_back: "আপনার অর্ডার: {summary}। এটি কি কনফার্ম করার জন্য ওনারকে পাঠাব?" # human_review_needed: true
+  read_back: "আপনার অর্ডারটি লেখা হয়েছে: {summary}। এটা কি ওনারকে কনফার্ম করতে পাঠাব?" # human_review_needed: true
   confirmed_awaiting_owner: "ধন্যবাদ! আপনার অর্ডার ওনারের কাছে পাঠানো হয়েছে।" # human_review_needed: true
-  needs_human: "আমি অর্ডারটি ঠিকভাবে বুঝতে পারছি না। আমাদের প্রতিনিধি শীঘ্রই আপনার সাথে যোগাযোগ করবেন।" # human_review_needed: true
-  item_unavailable: "{item} এখন শেষ। আপনি কি {alternatives} নেবেন?" # human_review_needed: true
-
+  needs_human: "আমি অর্ডারটি ঠিকমতো বুঝতে পারছি না। আমাদের টিম খুব শীঘ্রই আপনার সাথে যোগাযোগ করবে।" # human_review_needed: true
+  item_unavailable: "{item} এখন শেষ হয়ে গেছে। আপনি কি {alternatives} নিতে চান?" # human_review_needed: true
+  order_confirmed: "আপনার অর্ডার কনফার্ম হয়েছে! {ready_time} এর মধ্যে তৈরি হয়ে যাবে।" # human_review_needed: true
+  order_rejected: "দুঃখিত, আপনার অর্ডারটি গ্রহণ করা সম্ভব হয়নি।" # human_review_needed: true
+  order_preparing: "আপনার অর্ডার তৈরি করা হচ্ছে।" # human_review_needed: true
+  order_ready_pickup: "আপনার অর্ডার রেডি! দোকান থেকে পিকআপ করতে পারেন।" # human_review_needed: true
+  order_dispatched: "আপনার অর্ডার ডেলিভারির জন্য রওনা হয়েছে! {rider} {eta_minutes} মিনিটে পৌঁছে দেবে।" # human_review_needed: true
+  order_delayed: "অর্ডার রেডি হতে একটু দেরি হবে। নতুন সময়: {eta_minutes} মিনিট।" # human_review_needed: true
+  owner_busy_notice: "ওনার এখন ব্যস্ত আছেন, খুব তাড়াতাড়ি কনফার্ম করবেন।" # human_review_needed: true
+  owner_readback_accept: "{customer} কে বলব: অর্ডার কনফার্ম হয়েছে, {ready_time} নাগাদ তৈরি হবে। পাঠিয়ে দেব?" # human_review_needed: true
+  owner_readback_reject: "{customer} কে বলব: অর্ডার ক্যান্সেল করা হয়েছে। পাঠিয়ে দেব?" # human_review_needed: true
+  owner_readback_unavailable: "{customer} কে বলব: {item} শেষ, {alternatives} এর কথা বলব? পাঠিয়ে দেব?" # human_review_needed: true
+  owner_readback_ready: "{customer} কে বলব: অর্ডার পিকআপের জন্য রেডি। পাঠিয়ে দেব?" # human_review_needed: true
+  owner_readback_dispatch: "{customer} কে বলব: ডেলিভারি বয় {eta_minutes} মিনিটে পৌঁছে যাবে। পাঠিয়ে দেব?" # human_review_needed: true
+  owner_readback_delay: "{customer} কে বলব: {minutes} মিনিট দেরি হবে। পাঠিয়ে দেব?" # human_review_needed: true
+  owner_readback_relay: "{customer} কে বলব: \"{text}\"। পাঠিয়ে দেব?" # human_review_needed: true

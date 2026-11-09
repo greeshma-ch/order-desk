@@ -1,5 +1,5 @@
 # lexicon/owner_verbs.yaml
-# Owner action verbs (stub for Phase 1, used in Phase 2).
+# Owner action verbs for parsing owner voice/text commands.
 
 verbs:
   accept:
@@ -10,31 +10,101 @@ verbs:
     - "kar denge"
     - "ho jabe"
     - "ready ho jayega"
+    - "स्वीकार" # human_review_needed: true
+    - "हो जाएगा" # human_review_needed: true
   reject:
     - "reject"
     - "cancel"
     - "nahi ho payega"
     - "parbo na"
     - "nahi hoga"
+    - "रद्द" # human_review_needed: true
+    - "मना कर दो" # human_review_needed: true
   unavailable:
     - "unavailable"
     - "khatam hai"
+    - "khatam"
     - "finish"
     - "sesh"
     - "nahi hai"
+    - "खत्म है" # human_review_needed: true
+    - "শেষ" # human_review_needed: true
   ready:
     - "ready"
     - "tayyar"
+    - "tayyar hai"
     - "ready hai"
     - "toiri"
+    - "तैयार है" # human_review_needed: true
+    - "রেডি" # human_review_needed: true
   dispatch:
     - "dispatch"
     - "nikal chuka"
     - "delivery boy nikal gaya"
+    - "delivery boy bhej do"
     - "pathiyechi"
+    - "निकाल दिया" # human_review_needed: true
+    - "পাঠিয়ে দিয়েছি" # human_review_needed: true
+  ready_and_dispatch:
+    - "ready and dispatch"
+    - "delivery boy"
+    - "delivery kar dega"
+    - "delivery boy pahunch jayega"
+    - "डिलीवरी बॉय" # human_review_needed: true
+    - "ডেলিভারি বয়" # human_review_needed: true
   delay:
     - "delay"
     - "late hoga"
     - "deri hobe"
     - "time lagega"
-
+    - "देर होगी" # human_review_needed: true
+    - "দেরি হবে" # human_review_needed: true
+  list:
+    - "list"
+    - "kitne order"
+    - "pending orders"
+    - "pending"
+    - "today orders"
+    - "कितने ऑर्डर" # human_review_needed: true
+    - "কটা অর্ডার" # human_review_needed: true
+  summary:
+    - "summary"
+    - "aaj ka summary"
+    - "today summary"
+    - "आज का समरी" # human_review_needed: true
+    - "আজকের সামারি" # human_review_needed: true
+  relay:
+    - "bolo"
+    - "bol do"
+    - "bol dena"
+    - "customer ko bolo"
+    - "tell customer"
+    - "বলুন" # human_review_needed: true
+    - "বলো" # human_review_needed: true
+    - "कहो" # human_review_needed: true
+  confirm_yes:
+    - "yes"
+    - "ha"
+    - "haan"
+    - "haa"
+    - "bhej do"
+    - "theek hai"
+    - "thik hai"
+    - "ok"
+    - "okay"
+    - "sure"
+    - "send"
+    - "हाँ" # human_review_needed: true
+    - "হ্যাঁ" # human_review_needed: true
+    - "পাঠিয়ে দাও" # human_review_needed: true
+  confirm_no:
+    - "no"
+    - "nahi"
+    - "na"
+    - "mat bhejo"
+    - "ruk jao"
+    - "cancel"
+    - "dont send"
+    - "don't send"
+    - "नहीं" # human_review_needed: true
+    - "না" # human_review_needed: true
