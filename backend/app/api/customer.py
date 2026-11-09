@@ -1,0 +1,111 @@
+"""backend/app/api/customer.py
+
+Customer API endpoints for text and voice order placement and dialogue.
+"""
+
+import base64
+
+from backend.app.api.simulator import get_business_menu
+from backend.app.db.session import get_db
+from backend.app.engine.dialogue import process_customer_message
+from backend.app.engine.language_router import route_stt
+from backend.app.gnani import tts
+from fastapi import APIRouter, Depends, File, Query, UploadFile
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+router = APIRouter()
+
+
+class CustomerTextRequest(BaseModel):
+    business_id: int = 1
+    customer_id: int = 1
+    text: str
+    lang_pref: str = "hinglish"
+    provider_msg_id: str | None = None
+
+
+class CustomerDialogueResponse(BaseModel):
+    reply_text: str
+    reply_audio_base64: str | None = None
+    lang: str
+    order_id: int | None = None
+    state: str
+    summary: str | None = None
+    missing_slot: str | None = None
+    clarification_count: int | None = None
+
+
+@router.post("/customer/text", response_model=CustomerDialogueResponse)
+def handle_customer_text(req: CustomerTextRequest, db: Session = Depends(get_db)):
+    """Processes customer text message, runs slot filling dialogue, and returns reply with TTS audio."""
+    catalog = get_business_menu(db, req.business_id)
+    diag_res = process_customer_message(
+        db=db,
+        business_id=req.business_id,
+        customer_id=req.customer_id,
+        text=req.text,
+        channel="simulator",
+        catalog=catalog,
+        lang_pref=req.lang_pref,
+        provider_msg_id=req.provider_msg_id,
+    )
+
+    audio_bytes = tts(diag_res.reply_text, lang=diag_res.lang, db=db, source="live_test")
+    audio_b64 = base64.b64encode(audio_bytes).decode("ascii") if audio_bytes else None
+
+    return CustomerDialogueResponse(
+        reply_text=diag_res.reply_text,
+        reply_audio_base64=audio_b64,
+        lang=diag_res.lang,
+        order_id=diag_res.order_id,
+        state=diag_res.state,
+        summary=diag_res.summary,
+        missing_slot=diag_res.missing_slot,
+        clarification_count=diag_res.clarification_count,
+    )
+
+
+@router.post("/customer/audio", response_model=CustomerDialogueResponse)
+async def handle_customer_audio(
+    file: UploadFile = File(...),
+    business_id: int = Query(1),
+    customer_id: int = Query(1),
+    lang_pref: str = Query("hinglish"),
+    db: Session = Depends(get_db),
+):
+    """Processes customer voice audio, detects language, runs STT, and returns dialogue reply."""
+    audio_bytes = await file.read()
+    catalog = get_business_menu(db, business_id)
+
+    # Route language
+    routing = route_stt(
+        audio_bytes=audio_bytes,
+        stored_lang_pref=lang_pref if lang_pref != "unknown" else None,
+        menu_catalog=catalog,
+        db=db,
+    )
+
+    diag_res = process_customer_message(
+        db=db,
+        business_id=business_id,
+        customer_id=customer_id,
+        text=routing["text"],
+        channel="simulator",
+        catalog=catalog,
+        lang_pref=routing["lang"],
+    )
+
+    audio_bytes_out = tts(diag_res.reply_text, lang=diag_res.lang, db=db, source="live_test")
+    audio_b64 = base64.b64encode(audio_bytes_out).decode("ascii") if audio_bytes_out else None
+
+    return CustomerDialogueResponse(
+        reply_text=diag_res.reply_text,
+        reply_audio_base64=audio_b64,
+        lang=diag_res.lang,
+        order_id=diag_res.order_id,
+        state=diag_res.state,
+        summary=diag_res.summary,
+        missing_slot=diag_res.missing_slot,
+        clarification_count=diag_res.clarification_count,
+    )
