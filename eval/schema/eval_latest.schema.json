@@ -1,0 +1,237 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Order Desk Eval Results",
+  "type": "object",
+  "properties": {
+    "run_id": {
+      "type": "string"
+    },
+    "started_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "config": {
+      "type": "object",
+      "properties": {
+        "languages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "snr_levels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "voices": {
+          "type": "object"
+        },
+        "split": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "languages",
+        "snr_levels",
+        "voices",
+        "split"
+      ]
+    },
+    "summary": {
+      "type": "object",
+      "properties": {
+        "by_language": {
+          "type": "object"
+        },
+        "by_snr": {
+          "type": "object"
+        },
+        "by_language_snr": {
+          "type": "object"
+        }
+      }
+    },
+    "failures": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "lang": {
+            "type": "string"
+          },
+          "snr": {
+            "type": "string"
+          },
+          "item_type": {
+            "type": "string"
+          },
+          "expected_text": {
+            "type": "string"
+          },
+          "stt_text": {
+            "type": "string"
+          },
+          "error_type": {
+            "type": "string"
+          },
+          "expected_field": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "predicted_field": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "lang",
+          "snr",
+          "item_type",
+          "error_type"
+        ]
+      }
+    },
+    "credit_usage": {
+      "type": "object",
+      "properties": {
+        "tts_chars": {
+          "type": "integer"
+        },
+        "stt_seconds": {
+          "type": "number"
+        },
+        "tts_credits": {
+          "type": "number"
+        },
+        "stt_credits": {
+          "type": "number"
+        },
+        "total_credits": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "tts_chars",
+        "stt_seconds",
+        "tts_credits",
+        "stt_credits",
+        "total_credits"
+      ]
+    },
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "item_id": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          },
+          "config_name": {
+            "type": "string"
+          },
+          "voice": {
+            "type": "string"
+          },
+          "snr": {
+            "type": "string"
+          },
+          "item_type": {
+            "type": "string"
+          },
+          "duration_seconds": {
+            "type": "number"
+          },
+          "stt_text": {
+            "type": "string"
+          },
+          "stt_detected_lang": {
+            "type": "string"
+          },
+          "stt_duration": {
+            "type": "number"
+          },
+          "parsed_fields": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "parsed_intent": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "wer": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "cer": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "field_accuracy": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "intent_accuracy": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "entity_accuracy": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "exact_match": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "item_id",
+          "language",
+          "config_name",
+          "voice",
+          "snr",
+          "item_type"
+        ]
+      }
+    }
+  },
+  "required": [
+    "run_id",
+    "started_at",
+    "config",
+    "summary",
+    "failures",
+    "credit_usage",
+    "results"
+  ]
+}
