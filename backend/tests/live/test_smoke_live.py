@@ -7,6 +7,11 @@ from backend.app.gnani.tts import tts
 
 @pytest.mark.live
 def test_smoke_live_roundtrip():
+    import os
+
+    if os.environ.get("ALLOW_LIVE") != "1":
+        pytest.skip("ALLOW_LIVE!=1; skipping live smoke test per rules")
+
     settings = get_settings()
     if not settings.GNANI_API_KEY_ID or settings.GNANI_API_KEY_ID.startswith("test_"):
         pytest.skip("GNANI_API_KEY_ID not configured; skipping live smoke test")
