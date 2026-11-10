@@ -28,7 +28,6 @@ import type {
 // ============================================
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api';
-const USE_MOCKS = import.meta.env.VITE_USE_MOCKS === 'true';
 
 class ApiError extends Error {
   constructor(
@@ -42,9 +41,8 @@ class ApiError extends Error {
 }
 
 async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
-  // When using mocks, MSW intercepts at the original path (/api/...)
-  // When not using mocks, we prepend the API base URL
-  const fullUrl = USE_MOCKS ? url : `${API_BASE}${url}`;
+  // Always use the full API path so MSW intercepts correctly in both mock and production
+  const fullUrl = `${API_BASE}${url}`;
 
   const response = await fetch(fullUrl, {
     headers: {
@@ -77,7 +75,7 @@ async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
 
 // Helper for FormData requests (audio uploads)
 async function fetchFormData<T>(url: string, formData: FormData, options?: RequestInit): Promise<T> {
-  const fullUrl = USE_MOCKS ? url : `${API_BASE}${url}`;
+  const fullUrl = `${API_BASE}${url}`;
 
   const response = await fetch(fullUrl, {
     method: 'POST',
