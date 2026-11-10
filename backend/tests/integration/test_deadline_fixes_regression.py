@@ -268,3 +268,83 @@ def test_item4_owner_orders_no_hang_or_500(client: TestClient, db_session: Sessi
     init_db(engine)
     resp2 = client.get("/api/owner/orders?business_id=1")
     assert resp2.status_code == 200
+
+
+@pytest.mark.integration
+def test_customer_text_api_e2e_flow(client: TestClient, db_session: Session):
+    """End-to-end customer text order flow via /api/customer/text:
+
+    Customer text order -> mode -> address if delivery -> 'haan' -> GET /api/owner/orders
+    """
+    reset_session(1, 9991)
+
+    # 1. Customer text order
+    r1 = client.post(
+        "/api/customer/text",
+        json={
+            "business_id": 1,
+            "customer_id": 9991,
+            "text": "1 kg chocolate cake kal shaam 6 baje",
+        },
+    )
+    assert r1.status_code == 200
+    d1 = r1.json()
+    assert d1["state"] == "COLLECTING"
+    assert d1["missing_slot"] == "mode"
+    assert d1["order_status"] is None
+
+    # 2. Mode
+    r2 = client.post(
+        "/api/customer/text",
+        json={
+            "business_id": 1,
+            "customer_id": 9991,
+            "text": "home delivery please",
+        },
+    )
+    assert r2.status_code == 200
+    d2 = r2.json()
+    assert d2["state"] == "COLLECTING"
+    assert d2["missing_slot"] == "address"
+
+    # 3. Address
+    r3 = client.post(
+        "/api/customer/text",
+        json={
+            "business_id": 1,
+            "customer_id": 9991,
+            "text": "Flat 401, Lotus Apartments, MG Road",
+        },
+    )
+    assert r3.status_code == 200
+    d3 = r3.json()
+    assert d3["state"] == "AWAITING_CONFIRMATION"
+    assert d3["missing_slot"] is None
+    assert "delivery to MG Road" in d3["summary"]
+
+    # 4. haan (confirm)
+    r4 = client.post(
+        "/api/customer/text",
+        json={
+            "business_id": 1,
+            "customer_id": 9991,
+            "text": "haan",
+        },
+    )
+    assert r4.status_code == 200
+    d4 = r4.json()
+    assert d4["state"] == "CUSTOMER_CONFIRMED"
+    assert d4["order_status"] == OrderState.AWAITING_OWNER.value
+    order_id = d4["order_id"]
+    assert order_id is not None
+
+    # 5. GET /api/owner/orders
+    r5 = client.get("/api/owner/orders?business_id=1")
+    assert r5.status_code == 200
+    orders = r5.json()["orders"]
+    matching = [o for o in orders if o["id"] == order_id]
+    assert len(matching) == 1
+    ord_data = matching[0]
+    assert ord_data["status"] == OrderState.AWAITING_OWNER.value
+    assert ord_data["mode"] == "delivery"
+    assert ord_data["address"] == "MG Road"

@@ -3,6 +3,7 @@
 Simulator channel API for text order intake and multi-turn dialogue simulation.
 """
 
+import json
 from typing import Any
 
 from backend.app.db.models import MenuItem
@@ -42,11 +43,25 @@ def get_business_menu(db: Session, business_id: int) -> list[dict[str, Any]]:
     if rows:
         menu = []
         for r in rows:
+            aliases = [r.name.lower()]
+            if r.aliases_json:
+                try:
+                    parsed = json.loads(r.aliases_json)
+                    if isinstance(parsed, list):
+                        aliases.extend([str(x).lower() for x in parsed])
+                    elif isinstance(parsed, dict):
+                        for k, v in parsed.items():
+                            if isinstance(v, list):
+                                aliases.extend([str(x).lower() for x in v])
+                            elif isinstance(v, str):
+                                aliases.append(str(v).lower())
+                except Exception:
+                    pass
             menu.append(
                 {
                     "name": r.name,
                     "category": r.category,
-                    "aliases": [r.name.lower()],
+                    "aliases": list(dict.fromkeys(aliases)),
                     "unit": r.unit,
                     "variants": [],
                 }

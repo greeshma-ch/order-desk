@@ -46,27 +46,29 @@ def handle_customer_text(req: CustomerTextRequest, db: Session = Depends(get_db)
         business_id=req.business_id,
         customer_id=req.customer_id,
         text=req.text,
-        channel="simulator",
-        catalog=catalog,
+        menu=catalog,
         lang_pref=req.lang_pref,
         provider_msg_id=req.provider_msg_id,
     )
 
-    audio_bytes = tts(diag_res.reply_text, lang=diag_res.lang, db=db, source="live_test")
+    reply_text = diag_res["reply_text"]
+    lang = diag_res["lang"]
+    try:
+        audio_bytes = tts(reply_text, lang=lang, db=db, source="live_test")
+    except Exception:
+        audio_bytes = None
     audio_b64 = base64.b64encode(audio_bytes).decode("ascii") if audio_bytes else None
 
     return CustomerDialogueResponse(
-        reply_text=diag_res.reply_text,
+        reply_text=reply_text,
         reply_audio_base64=audio_b64,
-        lang=diag_res.lang,
-        order_id=diag_res.order_id,
-        state=diag_res.state,
-        order_status=diag_res.order_status
-        if hasattr(diag_res, "order_status")
-        else diag_res.get("order_status"),
-        summary=diag_res.summary,
-        missing_slot=diag_res.missing_slot,
-        clarification_count=diag_res.clarification_count,
+        lang=lang,
+        order_id=diag_res.get("order_id"),
+        state=diag_res.get("state", "COLLECTING"),
+        order_status=diag_res.get("order_status"),
+        summary=diag_res.get("summary"),
+        missing_slot=diag_res.get("missing_slot"),
+        clarification_count=diag_res.get("clarification_count"),
     )
 
 
@@ -95,24 +97,26 @@ async def handle_customer_audio(
         business_id=business_id,
         customer_id=customer_id,
         text=routing["text"],
-        channel="simulator",
-        catalog=catalog,
+        menu=catalog,
         lang_pref=routing["lang"],
     )
 
-    audio_bytes_out = tts(diag_res.reply_text, lang=diag_res.lang, db=db, source="live_test")
+    reply_text = diag_res["reply_text"]
+    lang = diag_res["lang"]
+    try:
+        audio_bytes_out = tts(reply_text, lang=lang, db=db, source="live_test")
+    except Exception:
+        audio_bytes_out = None
     audio_b64 = base64.b64encode(audio_bytes_out).decode("ascii") if audio_bytes_out else None
 
     return CustomerDialogueResponse(
-        reply_text=diag_res.reply_text,
+        reply_text=reply_text,
         reply_audio_base64=audio_b64,
-        lang=diag_res.lang,
-        order_id=diag_res.order_id,
-        state=diag_res.state,
-        order_status=diag_res.order_status
-        if hasattr(diag_res, "order_status")
-        else diag_res.get("order_status"),
-        summary=diag_res.summary,
-        missing_slot=diag_res.missing_slot,
-        clarification_count=diag_res.clarification_count,
+        lang=lang,
+        order_id=diag_res.get("order_id"),
+        state=diag_res.get("state", "COLLECTING"),
+        order_status=diag_res.get("order_status"),
+        summary=diag_res.get("summary"),
+        missing_slot=diag_res.get("missing_slot"),
+        clarification_count=diag_res.get("clarification_count"),
     )
