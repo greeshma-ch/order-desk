@@ -276,39 +276,32 @@ export interface SettingsUpdateRequest {
   tz?: string | null;
 }
 
-// --- Tracker Endpoint ---
-export interface TrackResponse {
-  order: OrderSummary;
-  messages: TrackMessage[];
-  timeline: TrackTimelineEvent[];
-  eta_minutes?: number;
-  rider_name?: string;
-  can_reply?: boolean;
-  reply_expires_at?: string;
+// --- Tracker Endpoint (matching OpenAPI OrderTrackResponse) ---
+export interface OrderTrackResponse {
+  order_id: number;
+  status: string;
+  mode: string;
+  address_text?: string | null;
+  created_at: string;
+  eta_ready_at?: string | null;
+  delivery_eta_minutes?: number | null;
+  rider_name?: string | null;
+  timeline: TimelineEvent[];
+  voice_message_urls: string[];
 }
 
-export interface TrackTimelineEvent {
-  status: OrderStatus;
-  timestamp: string;
-  actor: 'customer' | 'owner';
-  note?: string;
-}
-
-export interface TrackMessage {
-  id: string;
-  order_id: string;
-  party: Party;
-  direction: MessageDirection;
-  channel: OrderChannel;
-  text: string;
-  content_text?: string;
-  audio_ref?: string;
-  audio_url?: string;
-  language: LanguageCode;
+export interface TimelineEvent {
+  event_type: string;
   at: string;
-  created_at?: string;
-  is_read?: boolean;
-  duration_seconds?: number;
+  description: string;
+  payload?: Record<string, unknown> | null;
+}
+
+export interface VoiceMessageUrl {
+  url: string;
+  language: LanguageCode;
+  text: string;
+  at: string;
 }
 
 // --- Eval ---
