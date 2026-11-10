@@ -479,6 +479,31 @@ export const handlers = [
     });
   }),
 
+  // Tracker endpoint
+  http.get('/api/track/:token', ({ params: _params }) => {
+    // For testing, accept any token and return the first order
+    const order = MOCK_ORDERS[0];
+    const events = MOCK_EVENTS.filter(e => e.order_id === order.id);
+
+    return HttpResponse.json({
+      order_id: parseInt(order.id.replace('ORD-', '')),
+      status: order.status,
+      mode: order.mode,
+      address_text: order.address_text,
+      created_at: order.created_at,
+      eta_ready_at: order.eta_ready_at,
+      delivery_eta_minutes: order.delivery_eta_minutes,
+      rider_name: order.rider_name,
+      timeline: events.map(e => ({
+        event_type: e.type,
+        at: e.at,
+        description: e.payload?.transcript as string || 'Order event',
+        payload: e.payload,
+      })),
+      voice_message_urls: ['https://example.com/voice1.mp3'],
+    });
+  }),
+
   // Owner Action (matching OpenAPI OrderActionRequest schema)
   http.post('/api/owner/orders/:id/action', async ({ params, request }) => {
     const order = getOrderById(params.id as string);

@@ -45,18 +45,33 @@ export function OrderDetail({ order, onAction, onSendConfirmation, className }: 
     };
   }, [isRecording]);
 
-  const detailOrder = order as OrderDetailType;
-  const items = detailOrder.items || [];
+  // Mock waveform data (must be before early return to satisfy rules-of-hooks)
+  const mockWaveform = useMemo(() => Array.from({ length: 26 }, () => Math.floor(Math.random() * 80) + 20), []);
+
+  // Early return if no order
+  if (!order) {
+    return (
+      <div className="xl:col-span-8 p-6">
+        <div className="text-center text-stone-500 py-12">
+          <p>Select an order to view details</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Safe access to order properties - works for both OrderSummary and OrderDetailType
+  const items = order.items ?? [];
   const subtotal = items.reduce((sum, item) => sum + item.quantity * item.unit_price, 0);
   const deliveryFee = 25; // Default delivery fee
   const total = subtotal + deliveryFee;
 
-  const customerName = detailOrder.customer?.display_name || detailOrder.customer_name || 'Unknown Customer';
-  const customerPhone = detailOrder.customer?.phone_masked || detailOrder.customer_phone || '';
-  const customerLang = detailOrder.language || 'en';
-
-  // Mock waveform data
-  const mockWaveform = useMemo(() => Array.from({ length: 26 }, () => Math.floor(Math.random() * 80) + 20), []);
+  const customerName = 'customer' in order && order.customer?.display_name
+    ? order.customer.display_name
+    : order.customer_name || 'Unknown Customer';
+  const customerPhone = 'customer' in order && order.customer?.phone_masked
+    ? order.customer.phone_masked
+    : order.customer_phone || '';
+  const customerLang = order.language || 'en';
 
   const togglePlayAudio = (sourceType: 'customer' | 'reply') => {
     if (playingSource === sourceType) {
@@ -87,16 +102,6 @@ export function OrderDetail({ order, onAction, onSendConfirmation, className }: 
     }
   };
 
-  if (!order) {
-    return (
-      <div className="xl:col-span-8 p-6">
-        <div className="text-center text-stone-500 py-12">
-          <p>Select an order to view details</p>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className={cn('xl:col-span-8 p-6 overflow-y-auto space-y-6', className)}>
       {/* SECTION A: CUSTOMER INCOMING AUDIO & TRANSCRIPTION */}
@@ -113,7 +118,7 @@ export function OrderDetail({ order, onAction, onSendConfirmation, className }: 
               </div>
               <div className="flex items-center gap-2 text-xs text-stone-400 mt-0.5">
                 <MapPin className="w-3.5 h-3.5 text-orange-400" />
-                <span>{detailOrder.address_text || 'No address'}</span>
+                <span>{order.address_text || 'No address'}</span>
               </div>
             </div>
           </div>
@@ -182,7 +187,7 @@ export function OrderDetail({ order, onAction, onSendConfirmation, className }: 
                 <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-amber-200/60">Gnani Prisma v3.0 (STT)</span>
               </div>
               <p className="text-sm font-semibold text-stone-900 leading-relaxed {getFontClassForLanguage(customerLang)}">
-                {detailOrder.transcript || '"Customer voice transcript will appear here"'}
+                {'transcript' in order ? order.transcript : '"Customer voice transcript will appear here"'}
               </p>
             </div>
 
@@ -192,7 +197,7 @@ export function OrderDetail({ order, onAction, onSendConfirmation, className }: 
                 <span className="text-[10px] text-emerald-700 font-semibold">Intent Verified</span>
               </div>
               <p className="text-sm text-stone-600 leading-relaxed">
-                {detailOrder.english_gloss || 'English translation of the order will appear here'}
+                {'english_gloss' in order ? order.english_gloss : 'English translation of the order will appear here'}
               </p>
             </div>
           </div>
@@ -432,14 +437,14 @@ export function OrderDetail({ order, onAction, onSendConfirmation, className }: 
                     <span className="font-mono text-[10px] text-emerald-700">Gnani Timbre (TTS)</span>
                   </div>
                   <div className="text-[11px] text-stone-500 truncate mt-0.5">
-                    {detailOrder.customer_reply || 'Customer reply preview will appear here after owner confirms'}
+                    {'customer_reply' in order ? order.customer_reply : 'Customer reply preview will appear here after owner confirms'}
                   </div>
                 </div>
               </div>
 
               {/* Companion Localized Text Message */}
               <div className="p-3 rounded-xl bg-white/90 border border-emerald-200/80 text-xs text-stone-900 whitespace-pre-line leading-relaxed font-medium">
-                {detailOrder.customer_reply_text || 'Text message preview will appear here'}
+                {'customer_reply_text' in order ? order.customer_reply_text : 'Text message preview will appear here'}
               </div>
             </div>
           </div>

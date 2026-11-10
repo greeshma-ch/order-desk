@@ -11,7 +11,8 @@ interface OrderCardProps {
 }
 
 export function OrderCard({ order, isSelected, onClick }: OrderCardProps) {
-  const totalAmount = order.total_amount || order.items.reduce((sum, item) => sum + item.quantity * item.unit_price, 0);
+  const items = order.items ?? [];
+  const totalAmount = order.total_amount || items.reduce((sum, item) => sum + item.quantity * item.unit_price, 0);
 
   const isFlagged = order.status === 'CUSTOMER_CHOICE' || order.status === 'NEEDS_HUMAN';
 
@@ -50,11 +51,15 @@ export function OrderCard({ order, isSelected, onClick }: OrderCardProps) {
 
       {/* Items Preview */}
       <div className="text-xs text-stone-600 mb-2 line-clamp-1">
-        {order.items.map((item, i) => (
-          <span key={item.id} className={i > 0 ? 'ml-1' : ''}>
-            {item.quantity}x {item.name.split(' (')[0]}{i < order.items.length - 1 ? ', ' : ''}
-          </span>
-        ))}
+        {items.length > 0 ? (
+          items.map((item, i) => (
+            <span key={item.id} className={i > 0 ? 'ml-1' : ''}>
+              {item.quantity}x {item.name.split(' (')[0]}{i < items.length - 1 ? ', ' : ''}
+            </span>
+          ))
+        ) : (
+          <span className="text-stone-400 italic">No items</span>
+        )}
       </div>
 
       {/* Footer Status & Bill */}
@@ -70,7 +75,7 @@ export function OrderCard({ order, isSelected, onClick }: OrderCardProps) {
         <div className="text-sm font-bold text-stone-900">
           {formatINR(totalAmount)}
           <span className="text-[11px] font-normal text-stone-500">
-            ({order.items.reduce((s, i) => s + i.quantity, 0)} items)
+            ({items.reduce((s, i) => s + i.quantity, 0)} items)
           </span>
         </div>
       </div>
