@@ -9,7 +9,7 @@ import type {
   OrderDetail,
   BusinessSettings,
   OwnerSettings,
-  TrackResponse,
+  OrderTrackResponse,
   EvalLatestResponse,
   OrderStatus,
   OutboxItem,
@@ -231,8 +231,8 @@ export const api = {
       body: JSON.stringify(data),
     }),
 
-  // Tracker (not in OpenAPI - keep MSW)
-  track: (token: string) => fetchJson<TrackResponse>(`/track/${token}`),
+  // Tracker (now in OpenAPI as GET /api/track/{token})
+  track: (token: string) => fetchJson<OrderTrackResponse>(`/track/${token}`),
 
   // Eval (now in OpenAPI)
   getEvalLatest: () => fetchJson<EvalLatestResponse>('/eval/latest'),

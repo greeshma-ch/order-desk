@@ -10,9 +10,6 @@ import type {
   MenuItem,
   BusinessSettings,
   OwnerSettings,
-  TrackResponse,
-  TrackMessage,
-  TrackTimelineEvent,
   EvalLatestResponse,
   EvalResult,
   LanguageCode,
@@ -385,18 +382,6 @@ const MOCK_EVENTS: OrderEvent[] = [
   { id: 'evt-002', order_id: 'ORD-8942', type: 'order_parsed', payload: { items: 2, missing_slots: [] }, at: '2026-11-08T10:30:05Z' },
 ];
 
-const MOCK_MESSAGES: TrackMessage[] = [
-  {
-    id: 'msg-001',
-    order_id: 'ORD-8942',
-    party: 'customer',
-    direction: 'in',
-    channel: 'WHATSAPP_VOICE',
-    text: 'Dada, 4 ta kachori aar 2 to mishti doi pathiye din, taratari! Aar kachori-r aloor dom ta ektu jhal korben.',
-    language: 'benglish',
-    at: '2026-11-08T10:30:00Z',
-  },
-];
 
 const MOCK_EVAL: EvalResult[] = [
   { language: 'hinglish', snr_db: 20, metric: 'wer', value: 0.08, n: 10 },
@@ -758,46 +743,6 @@ export const handlers = [
     MOCK_ORDERS.unshift(newOrder);
 
     return HttpResponse.json({ order: newOrder });
-  }),
-
-  // Tracker (not in OpenAPI - keep MSW)
-  http.get('/api/track/:token', ({ params }) => {
-    const orderId = params.token as string;
-    const order = getOrderById(orderId);
-    if (!order) {
-      return HttpResponse.json({ error: 'Invalid tracking link' }, { status: 404 });
-    }
-
-    const messages = MOCK_MESSAGES.filter(m => m.order_id === orderId);
-
-    const timeline: TrackTimelineEvent[] = [
-      { status: 'AWAITING_OWNER', timestamp: order.requested_at, actor: 'customer', note: 'Order placed' },
-    ];
-    if (order.confirmed_at) {
-      timeline.push({ status: 'CONFIRMED', timestamp: order.confirmed_at, actor: 'owner', note: 'Kitchen confirmed' });
-    }
-    if (order.preparing_at) {
-      timeline.push({ status: 'PREPARING', timestamp: order.preparing_at, actor: 'owner', note: 'Kitchen started preparing' });
-    }
-    if (order.ready_at) {
-      timeline.push({ status: 'READY', timestamp: order.ready_at, actor: 'owner', note: 'Order ready' });
-    }
-    if (order.out_for_delivery_at) {
-      timeline.push({ status: 'OUT_FOR_DELIVERY', timestamp: order.out_for_delivery_at, actor: 'owner', note: 'Out for delivery' });
-    }
-    if (order.delivered_at) {
-      timeline.push({ status: 'COMPLETED', timestamp: order.delivered_at, actor: 'owner', note: 'Delivered' });
-    }
-
-    return HttpResponse.json<TrackResponse>({
-      order,
-      messages,
-      timeline,
-      eta_minutes: order.delivery_eta_minutes,
-      rider_name: order.rider_name || undefined,
-      can_reply: ['AWAITING_OWNER', 'CONFIRMED', 'PREPARING', 'ALMOST_READY'].includes(order.status),
-      reply_expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
-    });
   }),
 
   // Eval
