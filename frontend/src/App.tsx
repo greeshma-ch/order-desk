@@ -3,14 +3,25 @@ import { useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
 import { OwnerPanel } from './pages/OwnerPanel';
 import { CustomerTracker } from './pages/CustomerTracker';
+import { ErrorBoundary } from './components/shared/ErrorBoundary';
 
-// MSW Worker - only enable in development
-if (import.meta.env.DEV && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
-  import('./mocks/browser').then(({ worker }) => {
-    worker.start({
+// MSW Worker - only enable in development (not in test environment)
+let workerReady = false;
+let workerStartPromise: Promise<void> | null = null;
+
+// In test environment (vitest), skip worker and mark as ready
+const isTestEnv = import.meta.env.VITEST || import.meta.env.MODE === 'test';
+
+if (import.meta.env.DEV && !isTestEnv && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+  workerStartPromise = import('./mocks/browser').then(({ worker }) => {
+    return worker.start({
       onUnhandledRequest: 'bypass',
+    }).then(() => {
+      workerReady = true;
     });
   });
+} else if (isTestEnv) {
+  workerReady = true;
 }
 
 function HomePage() {
@@ -65,18 +76,52 @@ function HomePage() {
 // Type-safe route component for CustomerTracker
 function CustomerTrackerRoute() {
   const { token } = useParams<{ token: string }>();
-  return <CustomerTracker token={token || ''} />;
+  return (
+    <ErrorBoundary>
+      <CustomerTracker token={token || ''} />
+    </ErrorBoundary>
+  );
 }
 
-export default function App() {
+// Wrapped OwnerPanel with ErrorBoundary
+function OwnerPanelRoute() {
+  return (
+    <ErrorBoundary>
+      <OwnerPanel />
+    </ErrorBoundary>
+  );
+}
+
+// Wait for MSW worker to be ready before rendering routes
+function AppRoutes() {
+  const [ready, setReady] = useState(!import.meta.env.DEV || workerReady);
+
+  useEffect(() => {
+    if (import.meta.env.DEV && !workerReady && workerStartPromise) {
+      workerStartPromise.then(() => setReady(true));
+    }
+  }, []);
+
+  if (!ready) {
+    return (
+      <div className="min-h-screen bg-stone-100 flex items-center justify-center">
+        <div className="text-stone-500">Loading mock API...</div>
+      </div>
+    );
+  }
+
   return (
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<HomePage />} />
-        <Route path="/owner" element={<OwnerPanel />} />
+        <Route path="/owner" element={<OwnerPanelRoute />} />
         <Route path="/track/:token" element={<CustomerTrackerRoute />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
   );
+}
+
+export default function App() {
+  return <AppRoutes />;
 }

@@ -15,13 +15,25 @@ export function maskPhone(phone: string): string {
   const countryCode = hasCountryCode ? '+91 ' : '';
   const national = hasCountryCode ? digits.slice(2) : digits;
 
-  // Mask all but last 2 digits
-  const masked = national.slice(0, -2).replace(/\d/g, 'X') + national.slice(-2);
+  // For 10-digit national number: show first 2, mask middle 5 as XXX XX, show last 3
+  // Format: 98XXX XX210
+  if (national.length === 10) {
+    const first2 = national.slice(0, 2);
+    const middle5 = national.slice(2, 7).replace(/\d/g, 'X');
+    const last3 = national.slice(7);
+    // Format middle as XXX XX (no space before last 3)
+    const maskedMiddle = middle5.slice(0, 3) + ' ' + middle5.slice(3);
+    const masked = `${first2}${maskedMiddle}${last3}`;
+    return countryCode + masked;
+  }
 
-  // Format with spaces every 2 digits for readability
-  const formatted = masked.replace(/(\d{2})(\d{2})(\d{2})(\d{2})/, '$1 $2 $3 $4').trim();
+  // Fallback for other lengths: show first 2, mask middle, show last 2
+  const visiblePrefix = national.slice(0, 2);
+  const maskedMiddle = national.slice(2, -2).replace(/\d/g, 'X');
+  const visibleSuffix = national.slice(-2);
+  const masked = visiblePrefix + maskedMiddle + visibleSuffix;
 
-  return countryCode + formatted;
+  return countryCode + masked;
 }
 
 /**

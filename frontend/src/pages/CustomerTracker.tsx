@@ -88,7 +88,7 @@ export function CustomerTracker({ token }: CustomerTrackerProps) {
 
         <section className="rounded-2xl border border-stone-200 bg-white p-4 mb-4">
           <h2 className="font-bold text-stone-900 mb-3">Order Timeline</h2>
-          {data.timeline.length ? (
+          {data.timeline?.length ? (
             <ol className="space-y-4">
               {data.timeline.map((event, index) => (
                 <li key={`${event.event_type}-${event.at}-${index}`} className="border-l-2 border-emerald-500 pl-3">
@@ -102,7 +102,7 @@ export function CustomerTracker({ token }: CustomerTrackerProps) {
           ) : <p className="text-sm text-stone-600">No timeline updates yet.</p>}
         </section>
 
-        {data.voice_message_urls.length > 0 && (
+        {data.voice_message_urls?.length > 0 && (
           <section className="rounded-2xl border border-stone-200 bg-white p-4 mb-4">
             <h2 className="font-bold text-stone-900 mb-3">Voice Updates</h2>
             <ul className="space-y-3">
