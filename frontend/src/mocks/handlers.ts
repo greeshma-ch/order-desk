@@ -1,5 +1,5 @@
 // MSW Handlers for Order Desk API Mocking
-// Based on SPEC Section 12
+// Based on SPEC Section 12 and docs/openapi.json from main
 
 import { http, HttpResponse } from 'msw';
 import type {
@@ -17,12 +17,15 @@ import type {
   EvalResult,
   LanguageCode,
   OrderStatus,
-  OrderChannel,
   OutboxItem,
   OrderEvent,
-  OwnerActionRequest,
-  OwnerActionResponse,
-  CustomerOrderResponse,
+  OrderActionRequest,
+  OwnerCommandResponse,
+  CustomerDialogueResponse,
+  CustomerTextRequest,
+  OwnerTextRequest,
+  MenuUpdateRequest,
+  SettingsUpdateRequest,
 } from '../types/api';
 
 // ============================================
@@ -419,17 +422,16 @@ function getCustomerById(id: string): Customer | undefined {
   return MOCK_CUSTOMERS.find(c => c.id === id);
 }
 
-function filterOrders(orders: OrderSummary[], filters: { status?: OrderStatus; channel?: OrderChannel; language?: LanguageCode }): OrderSummary[] {
+function filterOrders(orders: OrderSummary[], filters: { status?: OrderStatus; business_id?: number }): OrderSummary[] {
   return orders.filter(o => {
     if (filters.status && o.status !== filters.status) return false;
-    if (filters.channel && o.channel !== filters.channel) return false;
-    if (filters.language && o.language !== filters.language) return false;
+    if (filters.business_id && o.business_id !== String(filters.business_id)) return false;
     return true;
   });
 }
 
 // ============================================
-// Handlers
+// Handlers (matching OpenAPI paths)
 // ============================================
 
 export const handlers = [
@@ -442,7 +444,7 @@ export const handlers = [
     });
   }),
 
-  // Credits (exists in OpenAPI)
+  // Credits
   http.get('/api/admin/credits', () => {
     return HttpResponse.json({
       total: 5000,
@@ -452,17 +454,14 @@ export const handlers = [
   }),
 
   // Orders List
-
-  // Orders List
   http.get('/api/owner/orders', ({ request }) => {
     const url = new URL(request.url);
     const status = url.searchParams.get('status') as OrderStatus | null;
-    const channel = url.searchParams.get('channel') as OrderChannel | null;
-    const language = url.searchParams.get('language') as LanguageCode | null;
+    const business_id = url.searchParams.get('business_id');
     const page = parseInt(url.searchParams.get('page') || '1');
     const pageSize = parseInt(url.searchParams.get('page_size') || '20');
 
-    let orders = filterOrders(MOCK_ORDERS, { status: status || undefined, channel: channel || undefined, language: language || undefined });
+    let orders = filterOrders(MOCK_ORDERS, { status: status || undefined, business_id: business_id ? parseInt(business_id) : undefined });
     orders = orders.sort((a, b) => new Date(b.requested_at).getTime() - new Date(a.requested_at).getTime());
 
     const start = (page - 1) * pageSize;
@@ -495,79 +494,74 @@ export const handlers = [
     });
   }),
 
-  // Owner Action
+  // Owner Action (matching OpenAPI OrderActionRequest schema)
   http.post('/api/owner/orders/:id/action', async ({ params, request }) => {
     const order = getOrderById(params.id as string);
     if (!order) {
       return HttpResponse.json({ error: 'Order not found' }, { status: 404 });
     }
 
-    const body = await request.json() as OwnerActionRequest;
+    const body = await request.json() as OrderActionRequest;
 
-    // Simulate processing
     const action = body.action;
-    let readback = '';
-    let customerMessage = '';
-    let needsConfirmation = true;
-    let outboxId: string | undefined;
+    let reply_text = '';
+    let intent = action;
+    let order_id: number | null = parseInt(order.id.replace('ORD-', '')) || null;
+    let outbox_id: number | null = Date.now();
+    let state: string | null = order.status;
 
     switch (action) {
       case 'accept':
-        readback = `Order ${order.id} accepted. Ready in ${body.ready_in_minutes || 20} minutes.`;
-        customerMessage = `Your order ${order.id} is confirmed! Ready in ${body.ready_in_minutes || 20} minutes.`;
-        outboxId = `outbox-${Date.now()}`;
+        reply_text = `Order ${order.id} accepted. Ready in ${body.minutes || 20} minutes.`;
+        state = 'CONFIRMED';
         break;
       case 'reject':
-        readback = `Order ${order.id} rejected. Reason: ${body.reason || 'Not specified'}.`;
-        customerMessage = `Sorry, your order ${order.id} could not be accepted. ${body.reason || ''}`;
-        outboxId = `outbox-${Date.now()}`;
+        reply_text = `Order ${order.id} rejected. Reason: ${body.reason || 'Not specified'}.`;
+        state = 'REJECTED';
         break;
       case 'unavailable':
-        readback = `Item ${body.item_name} marked unavailable for order ${order.id}.`;
-        customerMessage = `One item in your order ${order.id} is unavailable. We'll contact you with alternatives.`;
-        outboxId = `outbox-${Date.now()}`;
+        reply_text = `Item ${body.item || 'unknown'} marked unavailable for order ${order.id}.`;
+        state = 'CUSTOMER_CHOICE';
         break;
       case 'ready':
-        readback = `Order ${order.id} marked ready for ${body.ready_in_minutes ? body.ready_in_minutes + ' minutes' : 'pickup'}.`;
-        customerMessage = `Your order ${order.id} is ready for pickup!`;
-        outboxId = `outbox-${Date.now()}`;
+        reply_text = `Order ${order.id} marked ready for ${body.eta_minutes ? body.eta_minutes + ' minutes' : 'pickup'}.`;
+        state = 'READY';
         break;
       case 'out_for_delivery':
-        readback = `Order ${order.id} out for delivery. ETA ${body.eta_minutes} minutes. Rider: ${body.rider_name || 'assigned'}.`;
-        customerMessage = `Your order ${order.id} is out for delivery! Rider ${body.rider_name || 'is on the way'} in ${body.eta_minutes} minutes.`;
-        outboxId = `outbox-${Date.now()}`;
+        reply_text = `Order ${order.id} out for delivery. ETA ${body.eta_minutes} minutes. Rider: ${body.rider || 'assigned'}.`;
+        state = 'OUT_FOR_DELIVERY';
         break;
       case 'ready_and_dispatch':
-        readback = `Order ${order.id} ready and dispatched. ETA ${body.eta_minutes} minutes. Rider: ${body.rider_name || 'assigned'}.`;
-        customerMessage = `Your order ${order.id} is ready and out for delivery! Rider ${body.rider_name || 'is on the way'} in ${body.eta_minutes} minutes.`;
-        outboxId = `outbox-${Date.now()}`;
+        reply_text = `Order ${order.id} ready and dispatched. ETA ${body.eta_minutes} minutes. Rider: ${body.rider || 'assigned'}.`;
+        state = 'OUT_FOR_DELIVERY';
         break;
       case 'delay':
-        readback = `Order ${order.id} delayed by ${body.eta_minutes} minutes.`;
-        customerMessage = `Your order ${order.id} will be delayed by ${body.eta_minutes} minutes. New ETA will be shared shortly.`;
-        outboxId = `outbox-${Date.now()}`;
+        reply_text = `Order ${order.id} delayed by ${body.minutes} minutes.`;
         break;
       case 'relay':
-        readback = `Relay message sent to customer for order ${order.id}: ${body.free_text}`;
-        customerMessage = body.free_text || '';
-        outboxId = `outbox-${Date.now()}`;
+        reply_text = `Relay message sent to customer for order ${order.id}: ${body.reason || ''}`;
         break;
       case 'list':
-        readback = `Found ${MOCK_ORDERS.filter(o => o.status === 'AWAITING_OWNER').length} pending orders.`;
-        needsConfirmation = false;
+        reply_text = `Found ${MOCK_ORDERS.filter(o => o.status === 'AWAITING_OWNER').length} pending orders.`;
         break;
       case 'summary':
-        readback = `Today: ${MOCK_ORDERS.length} orders, ${MOCK_ORDERS.reduce((sum, o) => sum + o.items.reduce((s, i) => s + i.quantity * i.unit_price, 0), 0)} total.`;
-        needsConfirmation = false;
+        reply_text = `Today: ${MOCK_ORDERS.length} orders, ${MOCK_ORDERS.reduce((sum, o) => sum + o.items.reduce((s, i) => s + i.quantity * i.unit_price, 0), 0)} total.`;
         break;
     }
 
-    return HttpResponse.json<OwnerActionResponse>({
-      success: true,
-      readback_text: readback,
-      customer_message_preview: customerMessage,
-      needs_confirmation: needsConfirmation,
-      outbox_id: outboxId,
+    // Update mock order status if applicable
+    if (['accept', 'reject', 'unavailable', 'ready', 'out_for_delivery', 'ready_and_dispatch'].includes(action)) {
+      order.status = state as OrderStatus;
+      order.updated_at = new Date().toISOString();
+    }
+
+    return HttpResponse.json<OwnerCommandResponse>({
+      reply_text,
+      reply_audio_base64: null,
+      intent,
+      order_id,
+      outbox_id,
+      state,
     });
   }),
 
@@ -585,13 +579,12 @@ export const handlers = [
   // Menu
   http.get('/api/owner/menu', ({ request }) => {
     const url = new URL(request.url);
+    const business_id = url.searchParams.get('business_id');
     const page = parseInt(url.searchParams.get('page') || '1');
     const pageSize = parseInt(url.searchParams.get('page_size') || '50');
-    const available = url.searchParams.get('available');
 
     let items = MOCK_MENU;
-    if (available === 'true') items = items.filter(i => i.available);
-    if (available === 'false') items = items.filter(i => !i.available);
+    if (business_id) items = items.filter(i => i.business_id === business_id);
 
     const start = (page - 1) * pageSize;
     const paginated = items.slice(start, start + pageSize);
@@ -604,15 +597,58 @@ export const handlers = [
     });
   }),
 
-  // Settings
-  http.get('/api/owner/settings', () => {
-    return HttpResponse.json<BusinessSettings>({
+  http.put('/api/owner/menu', async ({ request }) => {
+    const body = await request.json() as MenuUpdateRequest;
+
+    const newItem: MenuItem = {
+      id: `menu-${Date.now()}`,
       business_id: MOCK_BUSINESS_ID,
+      name: body.name,
+      aliases: {
+        en: body.aliases || [],
+        hi: [],
+        bn: [],
+        hinglish: [],
+        benglish: [],
+      },
+      category: (body.category as 'bakery' | 'kitchen') || 'general',
+      variants: {},
+      unit: (body.unit as 'piece' | 'kg' | 'plate') || 'piece',
+      prep_minutes: body.prep_minutes || 30,
+      available: body.available ?? true,
+      price: body.price_optional ?? undefined,
+    };
+
+    MOCK_MENU.push(newItem);
+
+    return HttpResponse.json(newItem);
+  }),
+
+  // Settings
+  http.get('/api/owner/settings', ({ request }) => {
+    const url = new URL(request.url);
+    const business_id = url.searchParams.get('business_id');
+
+    return HttpResponse.json<BusinessSettings>({
+      business_id: business_id || MOCK_BUSINESS_ID,
       name: 'Hindusthan Sweet & Biryani House',
       type: 'kitchen',
       config: { prep_buffer_minutes: 5, delivery_buffer_minutes: 10 },
       auto_send: { confirm_delivery_20min: true, ready_pickup: false },
       timezone: 'Asia/Kolkata',
+    });
+  }),
+
+  http.put('/api/owner/settings', async ({ request }) => {
+    const body = await request.json() as SettingsUpdateRequest;
+
+    return HttpResponse.json<BusinessSettings>({
+      business_id: MOCK_BUSINESS_ID,
+      name: 'Hindusthan Sweet & Biryani House',
+      type: 'kitchen',
+      config: { prep_buffer_minutes: 5, delivery_buffer_minutes: 10 },
+      auto_send: body.auto_send_json ? JSON.parse(body.auto_send_json) : { confirm_delivery_20min: true, ready_pickup: false },
+      timezone: body.tz || 'Asia/Kolkata',
     });
   }),
 
@@ -623,82 +659,98 @@ export const handlers = [
     });
   }),
 
-  // Customer Audio/Text (Simulator)
+  // Customer Audio
   http.post('/api/customer/audio', async ({ request }) => {
     const formData = await request.formData();
-    if (!formData.has('audio')) {
+    if (!formData.has('file')) {
       return HttpResponse.json({ error: 'Audio file is required' }, { status: 400 });
     }
 
-    // Simulate ASR processing
     await new Promise(r => setTimeout(r, 500));
 
-    // Return mock parsed order
-    return HttpResponse.json<CustomerOrderResponse>({
-      order_id: `ORD-${Date.now()}`,
-      status: 'AWAITING_OWNER',
-      missing_slots: [],
-      readback_text: 'I understood you want 2 kochuri and 2 mishti doi. Is that correct?',
+    return HttpResponse.json<CustomerDialogueResponse>({
+      reply_text: 'I understood you want 2 kochuri and 2 mishti doi. Is that correct?',
+      reply_audio_base64: null,
+      lang: 'benglish',
+      order_id: Date.now(),
+      state: 'AWAITING_OWNER',
+      summary: null,
+      missing_slot: null,
+      clarification_count: 0,
     });
   }),
 
+  // Customer Text
   http.post('/api/customer/text', async ({ request }) => {
-    const body = await request.json() as { text: string; language_hint?: LanguageCode };
+    const body = await request.json() as CustomerTextRequest;
 
     await new Promise(r => setTimeout(r, 300));
 
-    return HttpResponse.json<CustomerOrderResponse>({
-      order_id: `ORD-${Date.now()}`,
-      status: 'AWAITING_OWNER',
-      missing_slots: [],
-      readback_text: `I understood: ${body.text}. Is that correct?`,
+    return HttpResponse.json<CustomerDialogueResponse>({
+      reply_text: `I understood: ${body.text}. Is that correct?`,
+      reply_audio_base64: null,
+      lang: body.lang_pref || 'hinglish',
+      order_id: Date.now(),
+      state: 'AWAITING_OWNER',
+      summary: null,
+      missing_slot: null,
+      clarification_count: 0,
     });
   }),
 
-  // Owner Audio/Text
+  // Owner Audio
   http.post('/api/owner/audio', async ({ request }) => {
     const formData = await request.formData();
-    if (!formData.has('audio')) {
+    if (!formData.has('file')) {
       return HttpResponse.json({ error: 'Audio file is required' }, { status: 400 });
     }
 
     await new Promise(r => setTimeout(r, 500));
 
-    return HttpResponse.json({
-      transcript: 'Haan ji, 20 minute mein jayega, 365 UPI kar dena.',
-      detected_language: 'hinglish',
+    return HttpResponse.json<OwnerCommandResponse>({
+      reply_text: 'Haan ji, 20 minute mein jayega, 365 UPI kar dena.',
+      reply_audio_base64: null,
+      intent: 'accept',
+      order_id: 8938,
+      outbox_id: Date.now(),
+      state: 'CONFIRMED',
     });
   }),
 
+  // Owner Text
   http.post('/api/owner/text', async ({ request }) => {
-    const body = await request.json() as { text: string };
+    const body = await request.json() as OwnerTextRequest;
 
     await new Promise(r => setTimeout(r, 300));
 
-    return HttpResponse.json({
-      transcript: body.text,
-      detected_language: 'hinglish',
+    return HttpResponse.json<OwnerCommandResponse>({
+      reply_text: body.text,
+      reply_audio_base64: null,
+      intent: 'accept',
+      order_id: 8938,
+      outbox_id: Date.now(),
+      state: 'CONFIRMED',
     });
   }),
 
-  // Simulator Send (for testing)
+  // Simulator Send
   http.post('/api/simulator/send', async ({ request }) => {
-    const body = await request.json() as { text: string; channel: OrderChannel; language: LanguageCode; customer_name: string; phone: string; address: string };
+    const body = await request.json() as { text: string; business_id?: number; customer_id?: number; lang_pref?: string; provider_msg_id?: string };
 
     const newOrder: OrderSummary = {
       id: `ORD-${Date.now()}`,
-      business_id: MOCK_BUSINESS_ID,
+      business_id: String(body.business_id || 1),
       customer_id: `cust-${Date.now()}`,
-      channel: body.channel,
+      channel: 'SIMULATOR',
       status: 'AWAITING_OWNER',
       items: [
         { id: `item-${Date.now()}`, menu_item_id: 'menu-003', name: 'Koraishutir Kochuri (4 Pcs) + Aloor Dom', quantity: 2, unit_price: 90 },
       ],
       mode: 'delivery',
-      address_text: body.address,
+      address_text: 'Simulated address',
       requested_at: new Date().toISOString(),
       delivery_eta_minutes: 20,
-      language: body.language,
+      language: (body.lang_pref as LanguageCode) || 'hinglish',
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
@@ -708,9 +760,8 @@ export const handlers = [
     return HttpResponse.json({ order: newOrder });
   }),
 
-  // Tracker
+  // Tracker (not in OpenAPI - keep MSW)
   http.get('/api/track/:token', ({ params }) => {
-    // In mock, token maps to order ID
     const orderId = params.token as string;
     const order = getOrderById(orderId);
     if (!order) {
@@ -719,7 +770,6 @@ export const handlers = [
 
     const messages = MOCK_MESSAGES.filter(m => m.order_id === orderId);
 
-    // Build timeline from order statuses
     const timeline: TrackTimelineEvent[] = [
       { status: 'AWAITING_OWNER', timestamp: order.requested_at, actor: 'customer', note: 'Order placed' },
     ];
@@ -758,5 +808,10 @@ export const handlers = [
       git_sha: 'abc123',
       results: MOCK_EVAL,
     });
+  }),
+
+  // Reminders
+  http.post('/api/reminders/tick', () => {
+    return HttpResponse.json({ success: true });
   }),
 ];

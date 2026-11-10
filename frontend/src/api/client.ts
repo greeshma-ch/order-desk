@@ -11,15 +11,16 @@ import type {
   OwnerSettings,
   TrackResponse,
   EvalLatestResponse,
-  LanguageCode,
   OrderStatus,
-  OrderChannel,
   OutboxItem,
-  OwnerActionRequest,
-  OwnerActionResponse,
-  CustomerOrderResponse,
+  OrderActionRequest,
+  OwnerCommandResponse,
+  CustomerDialogueResponse,
   OrdersResponse,
   MenuResponse,
+  MenuUpdateRequest,
+  SettingsUpdateRequest,
+  MenuItem,
 } from '../types/api';
 
 // ============================================
@@ -74,6 +75,36 @@ async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
   return response.json();
 }
 
+// Helper for FormData requests (audio uploads)
+async function fetchFormData<T>(url: string, formData: FormData, options?: RequestInit): Promise<T> {
+  const fullUrl = USE_MOCKS ? url : `${API_BASE}${url}`;
+
+  const response = await fetch(fullUrl, {
+    method: 'POST',
+    body: formData,
+    headers: {
+      ...options?.headers,
+    },
+    ...options,
+  });
+
+  if (!response.ok) {
+    let errorData: unknown;
+    try {
+      errorData = await response.json();
+    } catch {
+      errorData = await response.text();
+    }
+    throw new ApiError(
+      `API Error: ${response.status} ${response.statusText}`,
+      response.status,
+      errorData
+    );
+  }
+
+  return response.json();
+}
+
 // ============================================
 // Query Keys
 // ============================================
@@ -81,11 +112,10 @@ async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
 export const queryKeys = {
   health: ['health'] as QueryKey,
   credits: ['credits'] as QueryKey,
-  orders: (filters?: { status?: OrderStatus; channel?: OrderChannel; language?: LanguageCode; page?: number; pageSize?: number }) =>
+  orders: (filters?: { status?: OrderStatus; business_id?: number }) =>
     ['orders', filters] as QueryKey,
   order: (id: string) => ['order', id] as QueryKey,
-  menu: (filters?: { available?: boolean; page?: number; pageSize?: number }) =>
-    ['menu', filters] as QueryKey,
+  menu: (business_id?: number) => ['menu', business_id] as QueryKey,
   settings: ['settings'] as QueryKey,
   ownerSettings: ['owner-settings'] as QueryKey,
   track: (token: string) => ['track', token] as QueryKey,
@@ -103,93 +133,119 @@ export const api = {
   // Credits (exists in OpenAPI)
   credits: () => fetchJson<{ total: number; used: number; remaining: number }>('/admin/credits'),
 
-  // Orders (not yet in OpenAPI - will use mocks until backend implements)
-  getOrders: (filters?: { status?: OrderStatus; channel?: OrderChannel; language?: LanguageCode; page?: number; pageSize?: number }) => {
+  // Orders (now in OpenAPI)
+  getOrders: (filters?: { status?: OrderStatus; business_id?: number }) => {
     const params = new URLSearchParams();
     if (filters?.status) params.set('status', filters.status);
-    if (filters?.channel) params.set('channel', filters.channel);
-    if (filters?.language) params.set('language', filters.language);
-    if (filters?.page) params.set('page', String(filters.page));
-    if (filters?.pageSize) params.set('page_size', String(filters.pageSize));
+    if (filters?.business_id) params.set('business_id', String(filters.business_id));
     const query = params.toString();
     return fetchJson<OrdersResponse>(`/owner/orders${query ? `?${query}` : ''}`);
   },
 
   getOrder: (id: string) => fetchJson<OrderDetail>(`/owner/orders/${id}`),
 
-  ownerAction: (id: string, action: OwnerActionRequest) =>
-    fetchJson<OwnerActionResponse>(`/owner/orders/${id}/action`, {
+  ownerAction: (id: string, action: OrderActionRequest) =>
+    fetchJson<OwnerCommandResponse>(`/owner/orders/${id}/action`, {
       method: 'POST',
       body: JSON.stringify(action),
     }),
 
-  approveOutbox: (id: string) =>
-    fetchJson<{ success: boolean; outbox: OutboxItem }>(`/outbox/${id}/approve`, {
+  approveOutbox: (outboxId: string) =>
+    fetchJson<{ success: boolean; outbox: OutboxItem }>(`/outbox/${outboxId}/approve`, {
       method: 'POST',
     }),
 
-  // Menu (not yet in OpenAPI)
-  getMenu: (filters?: { available?: boolean; page?: number; pageSize?: number }) => {
+  // Menu (now in OpenAPI)
+  getMenu: (business_id?: number) => {
     const params = new URLSearchParams();
-    if (filters?.available !== undefined) params.set('available', String(filters.available));
-    if (filters?.page) params.set('page', String(filters.page));
-    if (filters?.pageSize) params.set('page_size', String(filters.pageSize));
+    if (business_id) params.set('business_id', String(business_id));
     const query = params.toString();
     return fetchJson<MenuResponse>(`/owner/menu${query ? `?${query}` : ''}`);
   },
 
-  // Settings (not yet in OpenAPI)
-  getSettings: () => fetchJson<BusinessSettings>('/owner/settings'),
+  updateMenu: (item: MenuUpdateRequest, business_id?: number) => {
+    const params = new URLSearchParams();
+    if (business_id) params.set('business_id', String(business_id));
+    const query = params.toString();
+    return fetchJson<MenuItem>(`/owner/menu${query ? `?${query}` : ''}`, {
+      method: 'PUT',
+      body: JSON.stringify(item),
+    });
+  },
+
+  // Settings (now in OpenAPI)
+  getSettings: (business_id?: number) => {
+    const params = new URLSearchParams();
+    if (business_id) params.set('business_id', String(business_id));
+    const query = params.toString();
+    return fetchJson<BusinessSettings>(`/owner/settings${query ? `?${query}` : ''}`);
+  },
+
+  updateSettings: (settings: SettingsUpdateRequest, business_id?: number) => {
+    const params = new URLSearchParams();
+    if (business_id) params.set('business_id', String(business_id));
+    const query = params.toString();
+    return fetchJson<BusinessSettings>(`/owner/settings${query ? `?${query}` : ''}`, {
+      method: 'PUT',
+      body: JSON.stringify(settings),
+    });
+  },
+
   getOwnerSettings: () => fetchJson<OwnerSettings>('/owner/owner-settings'),
 
-  // Customer (Simulator) - not yet in OpenAPI
-  customerAudio: (audio: Blob, languageHint?: string) => {
+  // Customer (now in OpenAPI)
+  customerAudio: (audio: Blob, options?: { business_id?: number; customer_id?: number; lang_pref?: string }) => {
     const formData = new FormData();
-    formData.append('audio', audio);
-    if (languageHint) formData.append('language_hint', languageHint);
-    return fetchJson<CustomerOrderResponse>('/customer/audio', {
-      method: 'POST',
-      body: formData,
-      headers: {}, // Let browser set Content-Type for FormData
-    });
+    formData.append('file', audio);
+    if (options?.business_id) formData.append('business_id', String(options.business_id));
+    if (options?.customer_id) formData.append('customer_id', String(options.customer_id));
+    if (options?.lang_pref) formData.append('lang_pref', options.lang_pref);
+    return fetchFormData<CustomerDialogueResponse>('/customer/audio', formData);
   },
 
-  customerText: (text: string, languageHint?: LanguageCode) =>
-    fetchJson<CustomerOrderResponse>('/customer/text', {
+  customerText: (text: string, options?: { business_id?: number; customer_id?: number; lang_pref?: string; provider_msg_id?: string }) =>
+    fetchJson<CustomerDialogueResponse>('/customer/text', {
       method: 'POST',
-      body: JSON.stringify({ text, language_hint: languageHint }),
+      body: JSON.stringify({ text, ...options }),
     }),
 
-  // Owner Voice/Text - not yet in OpenAPI
-  ownerAudio: (audio: Blob, languageHint?: string) => {
+  // Owner Voice/Text (now in OpenAPI)
+  ownerAudio: (audio: Blob, options?: { business_id?: number; lang?: string }) => {
     const formData = new FormData();
-    formData.append('audio', audio);
-    if (languageHint) formData.append('language_hint', languageHint);
-    return fetchJson<{ transcript: string; detected_language: string }>('/owner/audio', {
-      method: 'POST',
-      body: formData,
-      headers: {},
-    });
+    formData.append('file', audio);
+    if (options?.business_id) formData.append('business_id', String(options.business_id));
+    if (options?.lang) formData.append('lang', options.lang);
+    return fetchFormData<OwnerCommandResponse>('/owner/audio', formData);
   },
 
-  ownerText: (text: string) =>
-    fetchJson<{ transcript: string; detected_language: string }>('/owner/text', {
+  ownerText: (text: string, options?: { business_id?: number; lang?: string }) =>
+    fetchJson<OwnerCommandResponse>('/owner/text', {
       method: 'POST',
-      body: JSON.stringify({ text }),
+      body: JSON.stringify({ text, ...options }),
     }),
 
-  // Simulator (exists in OpenAPI as /api/simulator/send)
-  simulatorSend: (data: { text: string; channel: OrderChannel; language: LanguageCode; customer_name: string; phone: string; address: string }) =>
+  // Simulator (exists in OpenAPI)
+  simulatorSend: (data: { text: string; business_id?: number; customer_id?: number; lang_pref?: string; provider_msg_id?: string }) =>
     fetchJson<{ order: OrderSummary }>('/simulator/send', {
       method: 'POST',
       body: JSON.stringify(data),
     }),
 
-  // Tracker
+  // Tracker (not in OpenAPI - keep MSW)
   track: (token: string) => fetchJson<TrackResponse>(`/track/${token}`),
 
-  // Eval
+  // Eval (now in OpenAPI)
   getEvalLatest: () => fetchJson<EvalLatestResponse>('/eval/latest'),
+
+  // Reminders (now in OpenAPI)
+  tickReminders: (fake_now?: string) => {
+    const params = new URLSearchParams();
+    if (fake_now) params.set('fake_now', fake_now);
+    const query = params.toString();
+    return fetchJson<{ success: boolean }>(`/reminders/tick${query ? `?${query}` : ''}`, {
+      method: 'POST',
+    });
+  },
 };
 
 // ============================================
@@ -217,7 +273,7 @@ export function useCredits() {
 }
 
 // Orders
-export function useOrders(filters?: { status?: OrderStatus; channel?: OrderChannel; language?: LanguageCode; page?: number; pageSize?: number }) {
+export function useOrders(filters?: { status?: OrderStatus; business_id?: number }) {
   return useQuery({
     queryKey: queryKeys.orders(filters),
     queryFn: () => api.getOrders(filters),
@@ -238,9 +294,8 @@ export function useOwnerAction() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ id, action }: { id: string; action: OwnerActionRequest }) => api.ownerAction(id, action),
+    mutationFn: ({ id, action }: { id: string; action: OrderActionRequest }) => api.ownerAction(id, action),
     onSuccess: (_, variables) => {
-      // Invalidate order and orders list
       queryClient.invalidateQueries({ queryKey: queryKeys.order(variables.id) });
       queryClient.invalidateQueries({ queryKey: queryKeys.orders() });
     },
@@ -254,29 +309,50 @@ export function useApproveOutbox() {
     mutationFn: (id: string) => api.approveOutbox(id),
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.orders() });
-      // Find the order ID from the outbox item
       if (data.outbox?.order_id) {
-        queryClient.invalidateQueries({ queryKey: queryKeys.order(data.outbox.order_id) });
+        queryClient.invalidateQueries({ queryKey: queryKeys.order(String(data.outbox.order_id)) });
       }
     },
   });
 }
 
 // Menu
-export function useMenu(filters?: { available?: boolean; page?: number; pageSize?: number }) {
+export function useMenu(business_id?: number) {
   return useQuery({
-    queryKey: queryKeys.menu(filters),
-    queryFn: () => api.getMenu(filters),
+    queryKey: queryKeys.menu(business_id),
+    queryFn: () => api.getMenu(business_id),
     staleTime: 60000,
   });
 }
 
+export function useUpdateMenu() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ item, business_id }: { item: MenuUpdateRequest; business_id?: number }) => api.updateMenu(item, business_id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.menu() });
+    },
+  });
+}
+
 // Settings
-export function useSettings() {
+export function useSettings(business_id?: number) {
   return useQuery({
     queryKey: queryKeys.settings,
-    queryFn: api.getSettings,
+    queryFn: () => api.getSettings(business_id),
     staleTime: 60000,
+  });
+}
+
+export function useUpdateSettings() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ settings, business_id }: { settings: SettingsUpdateRequest; business_id?: number }) => api.updateSettings(settings, business_id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.settings });
+    },
   });
 }
 
@@ -302,25 +378,29 @@ export function useSimulatorSend() {
 
 export function useCustomerAudio() {
   return useMutation({
-    mutationFn: ({ audio, languageHint }: { audio: Blob; languageHint?: string }) => api.customerAudio(audio, languageHint),
+    mutationFn: ({ audio, options }: { audio: Blob; options?: { business_id?: number; customer_id?: number; lang_pref?: string } }) =>
+      api.customerAudio(audio, options),
   });
 }
 
 export function useCustomerText() {
   return useMutation({
-    mutationFn: ({ text, languageHint }: { text: string; languageHint?: LanguageCode }) => api.customerText(text, languageHint),
+    mutationFn: ({ text, options }: { text: string; options?: { business_id?: number; customer_id?: number; lang_pref?: string; provider_msg_id?: string } }) =>
+      api.customerText(text, options),
   });
 }
 
 export function useOwnerAudio() {
   return useMutation({
-    mutationFn: ({ audio, languageHint }: { audio: Blob; languageHint?: string }) => api.ownerAudio(audio, languageHint),
+    mutationFn: ({ audio, options }: { audio: Blob; options?: { business_id?: number; lang?: string } }) =>
+      api.ownerAudio(audio, options),
   });
 }
 
 export function useOwnerText() {
   return useMutation({
-    mutationFn: (text: string) => api.ownerText(text),
+    mutationFn: ({ text, options }: { text: string; options?: { business_id?: number; lang?: string } }) =>
+      api.ownerText(text, options),
   });
 }
 
@@ -341,6 +421,13 @@ export function useEvalLatest() {
     queryKey: queryKeys.eval,
     queryFn: api.getEvalLatest,
     staleTime: 60000,
+  });
+}
+
+// Reminders
+export function useTickReminders() {
+  return useMutation({
+    mutationFn: (fake_now?: string) => api.tickReminders(fake_now),
   });
 }
 
