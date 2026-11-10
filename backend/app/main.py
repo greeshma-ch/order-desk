@@ -25,14 +25,11 @@ RATE_LIMIT_PER_MINUTE = 60
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Attempt Alembic migration on startup, fallback to Base.metadata.create_all
+    # Initialize database schema, missing columns, and seeds
     try:
-        from alembic.config import Config
+        from backend.app.db.init_db import init_db
 
-        from alembic import command
-
-        alembic_cfg = Config("backend/alembic.ini")
-        command.upgrade(alembic_cfg, "head")
+        init_db(engine)
     except Exception:
         Base.metadata.create_all(bind=engine)
     yield

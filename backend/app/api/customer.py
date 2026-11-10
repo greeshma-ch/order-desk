@@ -31,6 +31,7 @@ class CustomerDialogueResponse(BaseModel):
     lang: str
     order_id: int | None = None
     state: str
+    order_status: str | None = None
     summary: str | None = None
     missing_slot: str | None = None
     clarification_count: int | None = None
@@ -60,6 +61,9 @@ def handle_customer_text(req: CustomerTextRequest, db: Session = Depends(get_db)
         lang=diag_res.lang,
         order_id=diag_res.order_id,
         state=diag_res.state,
+        order_status=diag_res.order_status
+        if hasattr(diag_res, "order_status")
+        else diag_res.get("order_status"),
         summary=diag_res.summary,
         missing_slot=diag_res.missing_slot,
         clarification_count=diag_res.clarification_count,
@@ -105,6 +109,9 @@ async def handle_customer_audio(
         lang=diag_res.lang,
         order_id=diag_res.order_id,
         state=diag_res.state,
+        order_status=diag_res.order_status
+        if hasattr(diag_res, "order_status")
+        else diag_res.get("order_status"),
         summary=diag_res.summary,
         missing_slot=diag_res.missing_slot,
         clarification_count=diag_res.clarification_count,

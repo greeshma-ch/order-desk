@@ -395,6 +395,48 @@
         }
       }
     },
+    "/api/owner/command": {
+      "post": {
+        "tags": [
+          "Owner"
+        ],
+        "summary": "Handle Owner Text",
+        "description": "Handles owner text command with parsing, read-back or auto-send, and TTS reply.",
+        "operationId": "handle_owner_text_api_owner_command_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnerTextRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerCommandResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/owner/audio": {
       "post": {
         "tags": [
@@ -957,6 +999,17 @@
             "type": "string",
             "title": "State"
           },
+          "order_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Status"
+          },
           "summary": {
             "anyOf": [
               {
@@ -1449,6 +1502,17 @@
           "state": {
             "type": "string",
             "title": "State"
+          },
+          "order_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Status"
           },
           "summary": {
             "anyOf": [

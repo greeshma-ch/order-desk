@@ -29,6 +29,7 @@ class SimulatorSendResponse(BaseModel):
     lang: str
     order_id: int | None = None
     state: str
+    order_status: str | None = None
     summary: str | None = None
     missing_slot: str | None = None
     clarification_count: int | None = None
@@ -140,6 +141,7 @@ def simulator_send(
         lang=res["lang"],
         order_id=res.get("order_id"),
         state=res.get("state", "COLLECTING"),
+        order_status=res.get("order_status"),
         summary=res.get("summary"),
         missing_slot=res.get("missing_slot"),
         clarification_count=res.get("clarification_count"),

@@ -244,7 +244,8 @@ def test_duplicate_provider_msg_id_returns_original_full_response(db_session: Se
         lang_pref="hinglish",
         provider_msg_id=None,
     )
-    assert res3["state"] == "CONFIRMED"
+    assert res3["state"] == "CUSTOMER_CONFIRMED"
+    assert res3["order_status"] == "AWAITING_OWNER"
     assert res3["order_id"] is not None
 
 

@@ -106,7 +106,8 @@ def test_customer_dialogue_flow_and_order_creation(client: TestClient, db_sessio
     )
     assert r4.status_code == 200
     data4 = r4.json()
-    assert data4["state"] == "CONFIRMED"
+    assert data4["state"] == "CUSTOMER_CONFIRMED"
+    assert data4["order_status"] == "AWAITING_OWNER"
     assert data4["order_id"] is not None
 
     # Verify Order row created in DB

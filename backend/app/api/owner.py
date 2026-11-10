@@ -120,13 +120,17 @@ def list_orders(
     for o in orders:
         c = db.query(Customer).filter(Customer.id == o.customer_id).first()
         drafts = db.query(Outbox).filter(Outbox.order_id == o.id, Outbox.state == "draft").all()
+        try:
+            items_list = json.loads(o.items_json or "[]")
+        except Exception:
+            items_list = []
         items_out.append(
             {
                 "id": o.id,
                 "status": o.status,
                 "customer_name": c.display_name if c else "Unknown",
                 "customer_lang": c.lang_pref if c else o.lang,
-                "items": json.loads(o.items_json or "[]"),
+                "items": items_list,
                 "mode": o.mode,
                 "address": o.address_text,
                 "eta_ready_at": o.eta_ready_at,
@@ -352,6 +356,7 @@ def execute_order_action(order_id: int, req: OrderActionRequest, db: Session = D
     return {"status": "ok", "order_status": order.status}
 
 
+@router.post("/owner/command", response_model=OwnerCommandResponse)
 @router.post("/owner/text", response_model=OwnerCommandResponse)
 def handle_owner_text(req: OwnerTextRequest, db: Session = Depends(get_db)):
     """Handles owner text command with parsing, read-back or auto-send, and TTS reply."""
@@ -521,9 +526,13 @@ def handle_owner_text(req: OwnerTextRequest, db: Session = Depends(get_db)):
         tmpl_key = "item_unavailable"
         readback_tmpl_key = "owner_readback_unavailable"
         item_name = cmd.item or "item"
-        slots.update({"item": item_name, "alternatives": "other menu items"})
+        from backend.app.api.simulator import get_business_menu
+
+        cat = get_business_menu(db, order.business_id)
+        alts = ", ".join([m["name"] for m in cat if item_name.lower() not in m["name"].lower()][:3])
+        slots.update({"item": item_name, "alternatives": alts or "other menu items"})
         trans_event = "UNAVAILABLE"
-        trans_payload = {"item": item_name}
+        trans_payload = {"item": item_name, "alternatives": alts}
 
     elif cmd.intent == "READY":
         tmpl_key = "order_ready_pickup"
