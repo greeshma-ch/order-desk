@@ -27,8 +27,8 @@ export function CustomerTracker({ token }: CustomerTrackerProps) {
 
   if (isLoading) {
     return (
-      <main className="min-h-screen bg-stone-50 p-4">
-        <div className="max-w-md mx-auto space-y-4" aria-label="Loading order">
+      <main className="min-h-screen bg-stone-50 p-4" aria-label="Loading order">
+        <div className="max-w-md mx-auto space-y-4">
           <div className="h-8 w-1/2 rounded bg-stone-200 animate-pulse" />
           <div className="h-32 rounded-2xl bg-stone-200 animate-pulse" />
         </div>
@@ -39,7 +39,7 @@ export function CustomerTracker({ token }: CustomerTrackerProps) {
   if (error || !data) {
     return (
       <main className="min-h-screen bg-stone-50 flex items-center justify-center p-4">
-        <section className="max-w-sm w-full rounded-2xl border border-stone-200 bg-white p-8 text-center">
+        <section className="max-w-sm w-full rounded-2xl border border-stone-200 bg-white p-8 text-center" role="alert">
           <AlertCircle className="w-12 h-12 text-rose-600 mx-auto mb-4" aria-hidden="true" />
           <h1 className="text-lg font-bold text-stone-900 mb-2">Unable to Load Order</h1>
           <p className="text-stone-600 mb-6">This tracking link may be invalid or expired.</p>
@@ -52,6 +52,14 @@ export function CustomerTracker({ token }: CustomerTrackerProps) {
   const status = ORDER_STATUSES.includes(data.status as OrderStatus)
     ? data.status as OrderStatus
     : 'NEEDS_HUMAN';
+
+  // Safe access to optional fields
+  const addressText = data.address_text ?? '';
+  const deliveryEtaMinutes = data.delivery_eta_minutes ?? null;
+  const etaReadyAt = data.eta_ready_at ?? null;
+  const riderName = data.rider_name ?? '';
+  const timeline = data.timeline ?? [];
+  const voiceMessageUrls = data.voice_message_urls ?? [];
 
   return (
     <main className="min-h-screen bg-stone-50 p-4">
@@ -67,30 +75,30 @@ export function CustomerTracker({ token }: CustomerTrackerProps) {
             <StatusBadge status={status} size="md" />
           </div>
           <p className="mt-3 text-sm text-stone-600 capitalize">{data.mode}</p>
-          {data.address_text && (
+          {addressText && (
             <p className="mt-2 flex items-start gap-2 text-sm text-stone-600">
               <MapPin className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
-              <span>{data.address_text}</span>
+              <span>{addressText}</span>
             </p>
           )}
-          {data.delivery_eta_minutes != null && (
+          {deliveryEtaMinutes != null && (
             <p className="mt-3 text-sm text-stone-700">
-              Delivery estimate: <span className="font-semibold">{data.delivery_eta_minutes} minutes</span>
+              Delivery estimate: <span className="font-semibold">{deliveryEtaMinutes} minutes</span>
             </p>
           )}
-          {data.eta_ready_at && (
+          {etaReadyAt && (
             <p className="mt-1 text-sm text-stone-700">
-              Ready by {new Date(data.eta_ready_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })}
+              Ready by {new Date(etaReadyAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })}
             </p>
           )}
-          {data.rider_name && <p className="mt-1 text-sm text-stone-700">Rider: {data.rider_name}</p>}
+          {riderName && <p className="mt-1 text-sm text-stone-700">Rider: {riderName}</p>}
         </section>
 
         <section className="rounded-2xl border border-stone-200 bg-white p-4 mb-4">
           <h2 className="font-bold text-stone-900 mb-3">Order Timeline</h2>
-          {data.timeline?.length ? (
+          {timeline.length > 0 ? (
             <ol className="space-y-4">
-              {data.timeline.map((event, index) => (
+              {timeline.map((event, index) => (
                 <li key={`${event.event_type}-${event.at}-${index}`} className="border-l-2 border-emerald-500 pl-3">
                   <p className="text-sm font-medium text-stone-900">{event.description}</p>
                   <time className="text-xs text-stone-600" dateTime={event.at}>
@@ -99,14 +107,16 @@ export function CustomerTracker({ token }: CustomerTrackerProps) {
                 </li>
               ))}
             </ol>
-          ) : <p className="text-sm text-stone-600">No timeline updates yet.</p>}
+          ) : (
+            <p className="text-sm text-stone-600">No timeline updates yet.</p>
+          )}
         </section>
 
-        {data.voice_message_urls?.length > 0 && (
+        {voiceMessageUrls.length > 0 && (
           <section className="rounded-2xl border border-stone-200 bg-white p-4 mb-4">
             <h2 className="font-bold text-stone-900 mb-3">Voice Updates</h2>
             <ul className="space-y-3">
-              {data.voice_message_urls.map((url, index) => (
+              {voiceMessageUrls.map((url, index) => (
                 <li key={`${url}-${index}`}>
                   <audio controls preload="none" src={url} className="w-full">
                     Your browser does not support audio playback.

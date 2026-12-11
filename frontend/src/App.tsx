@@ -11,8 +11,9 @@ let workerStartPromise: Promise<void> | null = null;
 
 // In test environment (vitest), skip worker and mark as ready
 const isTestEnv = import.meta.env.VITEST || import.meta.env.MODE === 'test';
+const shouldUseMocks = import.meta.env.VITE_USE_MOCKS !== 'false';
 
-if (import.meta.env.DEV && !isTestEnv && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+if (import.meta.env.DEV && shouldUseMocks && !isTestEnv && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
   workerStartPromise = import('./mocks/browser').then(({ worker }) => {
     return worker.start({
       onUnhandledRequest: 'bypass',
@@ -94,13 +95,14 @@ function OwnerPanelRoute() {
 
 // Wait for MSW worker to be ready before rendering routes
 function AppRoutes() {
-  const [ready, setReady] = useState(!import.meta.env.DEV || workerReady);
+  const shouldUseMocks = import.meta.env.VITE_USE_MOCKS !== 'false';
+  const [ready, setReady] = useState(!import.meta.env.DEV || !shouldUseMocks || workerReady);
 
   useEffect(() => {
-    if (import.meta.env.DEV && !workerReady && workerStartPromise) {
+    if (import.meta.env.DEV && shouldUseMocks && !workerReady && workerStartPromise) {
       workerStartPromise.then(() => setReady(true));
     }
-  }, []);
+  }, [shouldUseMocks]);
 
   if (!ready) {
     return (

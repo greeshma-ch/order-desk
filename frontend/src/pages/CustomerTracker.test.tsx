@@ -140,4 +140,51 @@ describe('CustomerTracker component', () => {
     render(<CustomerTracker token="test-token" />);
     expect(screen.getByText('Unable to Load Order')).toBeInTheDocument();
   });
+
+  it('handles null address_text', () => {
+    vi.mocked(useTrack).mockReturnValue(createMockResult({
+      data: { ...mockData, address_text: null },
+    }));
+
+    render(<CustomerTracker token="test-token" />);
+    expect(screen.queryByText('Test Address')).not.toBeInTheDocument();
+    // Address section should not render
+  });
+
+  it('handles null eta_ready_at', () => {
+    vi.mocked(useTrack).mockReturnValue(createMockResult({
+      data: { ...mockData, eta_ready_at: null },
+    }));
+
+    render(<CustomerTracker token="test-token" />);
+    expect(screen.queryByText(/Ready by/)).not.toBeInTheDocument();
+  });
+
+  it('handles null delivery_eta_minutes', () => {
+    vi.mocked(useTrack).mockReturnValue(createMockResult({
+      data: { ...mockData, delivery_eta_minutes: null },
+    }));
+
+    render(<CustomerTracker token="test-token" />);
+    expect(screen.queryByText(/Delivery estimate/)).not.toBeInTheDocument();
+  });
+
+  it('handles null rider_name', () => {
+    vi.mocked(useTrack).mockReturnValue(createMockResult({
+      data: { ...mockData, rider_name: null },
+    }));
+
+    render(<CustomerTracker token="test-token" />);
+    expect(screen.queryByText(/Rider:/)).not.toBeInTheDocument();
+  });
+
+  it('handles empty mode', () => {
+    vi.mocked(useTrack).mockReturnValue(createMockResult({
+      data: { ...mockData, mode: '' },
+    }));
+
+    render(<CustomerTracker token="test-token" />);
+    // Mode is capitalized, empty string will just show empty
+    expect(screen.getByText('Order #1234')).toBeInTheDocument();
+  });
 });

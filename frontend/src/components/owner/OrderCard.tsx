@@ -2,7 +2,7 @@
 import { cn } from '../../utils';
 import { StatusBadge, LanguageBadge, ChannelBadge } from '../shared';
 import { formatINR, maskPhone } from '../../utils';
-import type { OrderSummary } from '../../types/api';
+import type { OrderSummary, OrderItem } from '../../types/api';
 
 interface OrderCardProps {
   order: OrderSummary;
@@ -11,8 +11,8 @@ interface OrderCardProps {
 }
 
 export function OrderCard({ order, isSelected, onClick }: OrderCardProps) {
-  const items = order.items ?? [];
-  const totalAmount = order.total_amount || items.reduce((sum, item) => sum + item.quantity * item.unit_price, 0);
+  const items: OrderItem[] = order.items ?? [];
+  const totalAmount = order.total_amount || items.reduce((sum, item) => sum + (item.quantity ?? 0) * (item.unit_price ?? 0), 0);
 
   const isFlagged = order.status === 'CUSTOMER_CHOICE' || order.status === 'NEEDS_HUMAN';
 
@@ -54,7 +54,7 @@ export function OrderCard({ order, isSelected, onClick }: OrderCardProps) {
         {items.length > 0 ? (
           items.map((item, i) => (
             <span key={item.id} className={i > 0 ? 'ml-1' : ''}>
-              {item.quantity}x {item.name.split(' (')[0]}{i < items.length - 1 ? ', ' : ''}
+              {(item.quantity ?? 0)}x {item.name?.split(' (')[0] || 'Unknown'}{i < items.length - 1 ? ', ' : ''}
             </span>
           ))
         ) : (
@@ -75,7 +75,7 @@ export function OrderCard({ order, isSelected, onClick }: OrderCardProps) {
         <div className="text-sm font-bold text-stone-900">
           {formatINR(totalAmount)}
           <span className="text-[11px] font-normal text-stone-500">
-            ({items.reduce((s, i) => s + i.quantity, 0)} items)
+            ({items.reduce((s, i) => s + (i.quantity ?? 0), 0)} items)
           </span>
         </div>
       </div>

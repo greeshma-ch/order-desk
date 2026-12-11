@@ -225,8 +225,8 @@ export function OrderDetail({ order, onAction, onSendConfirmation, className }: 
                   {items.map((item) => (
                     <tr key={item.id} className="hover:bg-stone-50/60">
                       <td className="py-3 px-4">
-                        <div className="font-semibold text-stone-900">{item.name}</div>
-                        <div className="text-[11px] font-mono text-stone-500">{item.menu_item_id} • {formatINR(item.unit_price)}/unit</div>
+                        <div className="font-semibold text-stone-900">{item.name || 'Unknown item'}</div>
+                        <div className="text-[11px] font-mono text-stone-500">{item.menu_item_id} • {formatINR(item.unit_price ?? 0)}/unit</div>
                       </td>
                       <td className="py-3 px-3">
                         <span className="inline-block text-xs px-2.5 py-1 rounded-md bg-orange-50 text-orange-900 border border-orange-200 font-medium">
@@ -235,11 +235,11 @@ export function OrderDetail({ order, onAction, onSendConfirmation, className }: 
                       </td>
                       <td className="py-3 px-3">
                         <div className="flex items-center justify-center gap-2">
-                          <span className="font-bold text-sm w-4 text-center">{item.quantity}</span>
+                          <span className="font-bold text-sm w-4 text-center">{item.quantity ?? 0}</span>
                         </div>
                       </td>
                       <td className="py-3 px-4 text-right font-bold text-stone-900">
-                        {formatINR(item.quantity * item.unit_price)}
+                        {formatINR((item.quantity ?? 0) * (item.unit_price ?? 0))}
                       </td>
                     </tr>
                   ))}
