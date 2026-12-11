@@ -82,7 +82,7 @@ def test_item1_mode_and_address_dialogue_flow(client: TestClient, db_session: Se
     assert r3.status_code == 200
     res3 = r3.json()
     assert res3["state"] == "AWAITING_CONFIRMATION"
-    assert "delivery to" in res3["summary"].lower()
+    assert "delivery to flat 302, green valley apartments, mg road" in res3["summary"].lower()
 
 
 @pytest.mark.integration
@@ -320,7 +320,7 @@ def test_customer_text_api_e2e_flow(client: TestClient, db_session: Session):
     d3 = r3.json()
     assert d3["state"] == "AWAITING_CONFIRMATION"
     assert d3["missing_slot"] is None
-    assert "delivery to MG Road" in d3["summary"]
+    assert "delivery to Flat 401, Lotus Apartments, MG Road" in d3["summary"]
 
     # 4. haan (confirm)
     r4 = client.post(
@@ -347,4 +347,4 @@ def test_customer_text_api_e2e_flow(client: TestClient, db_session: Session):
     ord_data = matching[0]
     assert ord_data["status"] == OrderState.AWAITING_OWNER.value
     assert ord_data["mode"] == "delivery"
-    assert ord_data["address"] == "MG Road"
+    assert ord_data["address"] == "Flat 401, Lotus Apartments, MG Road"

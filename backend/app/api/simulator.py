@@ -9,6 +9,7 @@ from typing import Any
 from backend.app.db.models import MenuItem
 from backend.app.db.session import get_db
 from backend.app.engine.dialogue import process_customer_message
+from backend.app.engine.outbox import get_order_voice_urls
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -34,6 +35,9 @@ class SimulatorSendResponse(BaseModel):
     summary: str | None = None
     missing_slot: str | None = None
     clarification_count: int | None = None
+    tracking_token: str | None = None
+    tracking_url: str | None = None
+    voice_message_urls: list[str] = []
 
 
 def get_business_menu(db: Session, business_id: int) -> list[dict[str, Any]]:
@@ -151,13 +155,20 @@ def simulator_send(
         lang_pref=req.lang_pref,
         provider_msg_id=req.provider_msg_id,
     )
+    order_id = res.get("order_id")
+    tracking_token = res.get("tracking_token")
+    tracking_url = f"/api/track/{tracking_token}" if tracking_token else None
+    voice_urls = get_order_voice_urls(db, order_id) if order_id else []
     return SimulatorSendResponse(
         reply_text=res["reply_text"],
         lang=res["lang"],
-        order_id=res.get("order_id"),
+        order_id=order_id,
         state=res.get("state", "COLLECTING"),
         order_status=res.get("order_status"),
         summary=res.get("summary"),
         missing_slot=res.get("missing_slot"),
         clarification_count=res.get("clarification_count"),
+        tracking_token=tracking_token,
+        tracking_url=tracking_url,
+        voice_message_urls=voice_urls,
     )

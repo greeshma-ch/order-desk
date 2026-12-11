@@ -16,6 +16,7 @@ from backend.app.engine.outbox import (
     cancel_outbox_item,
     check_auto_send,
     create_outbox_item,
+    get_order_voice_urls,
     render_template,
 )
 from backend.app.engine.owner_parser import parse_owner_command
@@ -56,6 +57,102 @@ class OwnerCommandResponse(BaseModel):
     order_id: int | None = None
     outbox_id: int | None = None
     state: str | None = None
+    tracking_token: str | None = None
+    tracking_url: str | None = None
+    voice_message_urls: list[str] = []
+
+
+class DraftOutboxOut(BaseModel):
+    id: int
+    template_key: str
+    rendered_text: str
+    state: str
+
+
+class OwnerOrderSummary(BaseModel):
+    id: int
+    status: str
+    customer_name: str
+    customer_lang: str
+    items: list[dict[str, Any]]
+    mode: str
+    address: str | None = None
+    eta_ready_at: datetime | None = None
+    delivery_eta_minutes: int | None = None
+    tracking_token: str | None = None
+    tracking_url: str | None = None
+    voice_message_urls: list[str]
+    created_at: datetime
+    draft_outbox: list[DraftOutboxOut]
+
+
+class OwnerOrdersListResponse(BaseModel):
+    orders: list[OwnerOrderSummary]
+
+
+class OwnerOrderDetailCustomer(BaseModel):
+    id: int | None = None
+    name: str
+    lang: str
+
+
+class OwnerOrderEventOut(BaseModel):
+    id: int
+    type: str
+    payload: str
+    at: datetime
+
+
+class OwnerOrderOutboxOut(BaseModel):
+    id: int
+    to_party: str
+    template_key: str
+    rendered_text: str
+    state: str
+    created_at: datetime
+
+
+class OwnerOrderDetailResponse(BaseModel):
+    id: int
+    business_id: int
+    status: str
+    customer: OwnerOrderDetailCustomer
+    items: list[dict[str, Any]]
+    mode: str
+    address: str | None = None
+    eta_ready_at: datetime | None = None
+    delivery_eta_minutes: int | None = None
+    rider_name: str | None = None
+    tracking_token: str | None = None
+    tracking_url: str | None = None
+    voice_message_urls: list[str]
+    created_at: datetime
+    events: list[OwnerOrderEventOut]
+    outbox: list[OwnerOrderOutboxOut]
+
+
+class MenuItemOut(BaseModel):
+    id: int
+    name: str
+    category: str
+    unit: str
+    prep_minutes: int
+    available: bool
+    price: float | None = None
+
+
+class OwnerMenuResponse(BaseModel):
+    menu: list[MenuItemOut]
+
+
+class OutboxApproveResponse(BaseModel):
+    status: str
+    outbox_id: int
+    state: str
+    order_id: int | None = None
+    tracking_token: str | None = None
+    tracking_url: str | None = None
+    voice_message_urls: list[str] = []
 
 
 class MenuUpdateRequest(BaseModel):
@@ -104,7 +201,7 @@ def get_active_orders_summary(db: Session, business_id: int) -> list[dict[str, A
     return result
 
 
-@router.get("/owner/orders")
+@router.get("/owner/orders", response_model=OwnerOrdersListResponse)
 def list_orders(
     status: str | None = None,
     business_id: int = 1,
@@ -122,6 +219,8 @@ def list_orders(
         drafts = db.query(Outbox).filter(Outbox.order_id == o.id, Outbox.state == "draft").all()
         try:
             items_list = json.loads(o.items_json or "[]")
+            if not isinstance(items_list, list):
+                items_list = []
         except Exception:
             items_list = []
         items_out.append(
@@ -135,6 +234,9 @@ def list_orders(
                 "address": o.address_text,
                 "eta_ready_at": o.eta_ready_at,
                 "delivery_eta_minutes": o.delivery_eta_minutes,
+                "tracking_token": o.tracking_token,
+                "tracking_url": f"/api/track/{o.tracking_token}" if o.tracking_token else None,
+                "voice_message_urls": get_order_voice_urls(db, o.id),
                 "created_at": o.created_at,
                 "draft_outbox": [
                     {
@@ -150,7 +252,7 @@ def list_orders(
     return {"orders": items_out}
 
 
-@router.get("/owner/orders/{order_id}")
+@router.get("/owner/orders/{order_id}", response_model=OwnerOrderDetailResponse)
 def get_order_detail(order_id: int, db: Session = Depends(get_db)):
     """Retrieves full details for an order including audit events and outbox messages."""
     order = db.query(Order).filter(Order.id == order_id).first()
@@ -167,6 +269,12 @@ def get_order_detail(order_id: int, db: Session = Depends(get_db)):
     outbox = (
         db.query(Outbox).filter(Outbox.order_id == order.id).order_by(Outbox.created_at.asc()).all()
     )
+    try:
+        items_list = json.loads(order.items_json or "[]")
+        if not isinstance(items_list, list):
+            items_list = []
+    except Exception:
+        items_list = []
 
     return {
         "id": order.id,
@@ -177,12 +285,15 @@ def get_order_detail(order_id: int, db: Session = Depends(get_db)):
             "name": customer.display_name if customer else "Unknown",
             "lang": customer.lang_pref if customer else order.lang,
         },
-        "items": json.loads(order.items_json or "[]"),
+        "items": items_list,
         "mode": order.mode,
         "address": order.address_text,
         "eta_ready_at": order.eta_ready_at,
         "delivery_eta_minutes": order.delivery_eta_minutes,
         "rider_name": order.rider_name,
+        "tracking_token": order.tracking_token,
+        "tracking_url": f"/api/track/{order.tracking_token}" if order.tracking_token else None,
+        "voice_message_urls": get_order_voice_urls(db, order.id),
         "created_at": order.created_at,
         "events": [
             {"id": e.id, "type": e.type, "payload": e.payload_json, "at": e.at} for e in events
@@ -353,7 +464,13 @@ def execute_order_action(order_id: int, req: OrderActionRequest, db: Session = D
 
     db.commit()
     db.refresh(order)
-    return {"status": "ok", "order_status": order.status}
+    return {
+        "status": "ok",
+        "order_status": order.status,
+        "tracking_token": order.tracking_token,
+        "tracking_url": f"/api/track/{order.tracking_token}" if order.tracking_token else None,
+        "voice_message_urls": get_order_voice_urls(db, order.id),
+    }
 
 
 @router.post("/owner/command", response_model=OwnerCommandResponse)
@@ -635,7 +752,7 @@ async def handle_owner_audio(
     return handle_owner_text(req, db=db)
 
 
-@router.post("/outbox/{outbox_id}/approve")
+@router.post("/outbox/{outbox_id}/approve", response_model=OutboxApproveResponse)
 def approve_outbox_message(outbox_id: int, db: Session = Depends(get_db)):
     """Approves a draft outbox message and sends it."""
     outbox = approve_outbox_item(db, outbox_id)
@@ -658,10 +775,20 @@ def approve_outbox_message(outbox_id: int, db: Session = Depends(get_db)):
                 transition_order(order, "OUT_FOR_DELIVERY", db=db)
 
     db.commit()
-    return {"status": "ok", "outbox_id": outbox.id, "state": outbox.state}
+    voice_urls = get_order_voice_urls(db, order.id) if order else []
+    tracking_token = order.tracking_token if order else None
+    return {
+        "status": "ok",
+        "outbox_id": outbox.id,
+        "state": outbox.state,
+        "order_id": order.id if order else None,
+        "tracking_token": tracking_token,
+        "tracking_url": f"/api/track/{tracking_token}" if tracking_token else None,
+        "voice_message_urls": voice_urls,
+    }
 
 
-@router.get("/owner/menu")
+@router.get("/owner/menu", response_model=OwnerMenuResponse)
 def get_menu(business_id: int = 1, db: Session = Depends(get_db)):
     """Retrieves menu items for the business."""
     items = db.query(MenuItem).filter(MenuItem.business_id == business_id).all()

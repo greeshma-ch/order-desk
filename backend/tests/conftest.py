@@ -1,5 +1,6 @@
 import io
 import math
+import os
 import struct
 import wave
 from collections.abc import Generator
@@ -9,7 +10,7 @@ import pytest
 from backend.app.config import Settings
 from backend.app.db.base import Base
 from backend.app.db.session import get_db
-from backend.app.main import app
+from backend.app.main import _IP_REQUEST_HISTORY, app
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
@@ -55,12 +56,22 @@ def test_settings() -> Settings:
 
 @pytest.fixture
 def db_session() -> Generator[Session, None, None]:
-    engine = create_engine(
-        "sqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
-    Base.metadata.create_all(bind=engine)
+    pg_url = os.environ.get("TEST_DATABASE_URL") or os.environ.get("DATABASE_URL", "")
+    if pg_url.startswith("postgres://"):
+        pg_url = pg_url.replace("postgres://", "postgresql://", 1)
+
+    if pg_url.startswith("postgresql"):
+        engine = create_engine(pg_url, pool_pre_ping=True)
+        Base.metadata.drop_all(bind=engine)
+        Base.metadata.create_all(bind=engine)
+    else:
+        engine = create_engine(
+            "sqlite:///:memory:",
+            connect_args={"check_same_thread": False},
+            poolclass=StaticPool,
+        )
+        Base.metadata.create_all(bind=engine)
+
     TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
     session = TestingSessionLocal()
     try:
@@ -68,6 +79,14 @@ def db_session() -> Generator[Session, None, None]:
     finally:
         session.close()
         Base.metadata.drop_all(bind=engine)
+        engine.dispose()
+
+
+@pytest.fixture(autouse=True)
+def clear_ip_rate_limits():
+    _IP_REQUEST_HISTORY.clear()
+    yield
+    _IP_REQUEST_HISTORY.clear()
 
 
 @pytest.fixture

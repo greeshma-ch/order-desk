@@ -527,7 +527,19 @@ def process_customer_message(
     if parsed.get("mode"):
         session.slots["mode"] = parsed["mode"]
     if parsed.get("address_text"):
-        session.slots["address"] = parsed["address_text"]
+        clean = text.strip()
+        has_cue = bool(re.search(r"\b(?:delivery|deliver|address|pata|thikana)\b", clean.lower()))
+        if (
+            not parsed.get("items")
+            and not has_cue
+            and session.slots.get("mode") == "delivery"
+            and not session.slots.get("address")
+            and len(clean) > len(parsed["address_text"])
+            and parsed["address_text"] in clean
+        ):
+            session.slots["address"] = clean
+        else:
+            session.slots["address"] = parsed["address_text"]
     elif session.slots.get("mode") == "delivery" and not session.slots.get("address"):
         clean = text.strip()
         is_mode_utterance = bool(

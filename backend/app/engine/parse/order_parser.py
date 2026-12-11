@@ -57,8 +57,9 @@ def extract_mode_and_address(text: str) -> tuple[str | None, str | None]:
     # Address extraction patterns: require explicit address/delivery cue
     addr_patterns = [
         r"(?:delivery to|delivery at|deliver to|address\s+hai|address\s+is|address|pata\s+hai|pata|thikana)\s*[:,-]?\s*([A-Za-z0-9\s,.-]+?)(?:\s+(?:par|chahiye|please|mein)|$)",
-        r"\b(Sector\s+\d+[^,\n]+)",
         r"\b(House\s+\d+\s+Road\s+\d+)",
+        r"\b((?:Flat|House|Plot|Door|Room|Block|Building|Apt|Apartment|H\.?\s*No\.?)\s+[A-Za-z0-9\s,./-]+)",
+        r"\b(Sector\s+\d+[^,\n]+)",
         r"\b([A-Za-z0-9\s]+\s+Road\b[^,\n]*)",
         r"\b(\d+,\s+[A-Za-z0-9\s]+(?:Nagar|Colony|Lane|Street|Para|Chowk))",
     ]

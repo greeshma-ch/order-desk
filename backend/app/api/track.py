@@ -9,10 +9,12 @@ from datetime import datetime
 from typing import Any
 
 from backend.app.config import get_settings
-from backend.app.db.models import Message, Order, OrderEvent
+from backend.app.db.models import AudioCache, Order, OrderEvent
 from backend.app.db.session import get_db
+from backend.app.engine.outbox import get_order_voice_urls
 from backend.app.engine.tracking import verify_tracking_token
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import Response
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -94,30 +96,8 @@ def get_order_tracking(
             )
         )
 
-    # Load outbound messages for voice-message URLs
-    msgs_stmt = (
-        select(Message)
-        .where(
-            Message.order_id == order_id,
-            Message.direction == "out",
-        )
-        .order_by(Message.at.asc())
-    )
-    messages = db.execute(msgs_stmt).scalars().all()
-
-    voice_urls: list[str] = []
-    for msg in messages:
-        if msg.audio_ref:
-            if (
-                msg.audio_ref.startswith("http://")
-                or msg.audio_ref.startswith("https://")
-                or msg.audio_ref.startswith("/")
-            ):
-                voice_urls.append(msg.audio_ref)
-            else:
-                voice_urls.append(f"/api/audio/{msg.audio_ref}")
-        else:
-            voice_urls.append(f"/api/messages/{msg.id}/audio")
+    # Load outbound voice-message URLs
+    voice_urls = get_order_voice_urls(db, order_id)
 
     return OrderTrackResponse(
         order_id=order.id,
@@ -131,3 +111,15 @@ def get_order_tracking(
         timeline=timeline,
         voice_message_urls=voice_urls,
     )
+
+
+@router.get(
+    "/audio/{audio_id}",
+    responses={200: {"content": {"audio/wav": {}}}},
+)
+def get_audio_file(audio_id: str, db: Session = Depends(get_db)):
+    """Serves synthesized Timbre voice update WAV audio stored in the database."""
+    entry = db.execute(select(AudioCache).where(AudioCache.key == audio_id)).scalar_one_or_none()
+    if entry is None:
+        raise HTTPException(status_code=404, detail="Audio not found")
+    return Response(content=bytes(entry.wav_bytes), media_type="audio/wav")
