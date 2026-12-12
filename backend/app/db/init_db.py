@@ -1,11 +1,12 @@
 """backend/app/db/init_db.py
 
-Initializes database schema, applies any missing column migrations,
-and seeds minimal business and customer records for out-of-the-box reliability.
+Initializes database schema via Alembic (dialect-safe), and idempotently
+seeds minimal business, customer, and menu records for out-of-the-box reliability.
 """
 
 import json
 import logging
+from pathlib import Path
 
 from backend.app.db.base import Base
 from backend.app.db.models import Business, Customer, MenuItem
@@ -15,22 +16,62 @@ from sqlalchemy.orm import Session
 logger = logging.getLogger(__name__)
 
 
+def _run_alembic_upgrade(engine) -> bool:
+    """Attempts to run `alembic upgrade head` against the given engine's URL."""
+    url_str = engine.url.render_as_string(hide_password=False)
+    if ":memory:" in url_str:
+        return False
+
+    alembic_ini = Path(__file__).resolve().parents[2] / "alembic.ini"
+    if not alembic_ini.exists():
+        return False
+
+    try:
+        from alembic.config import Config
+
+        from alembic import command
+
+        cfg = Config(str(alembic_ini))
+        cfg.set_main_option("sqlalchemy.url", url_str)
+        command.upgrade(cfg, "head")
+        return True
+    except Exception as exc:
+        logger.warning("Alembic upgrade head skipped/failed (%s); falling back to create_all", exc)
+        return False
+
+
+def _sync_postgres_sequence(db: Session, table_name: str, pk_col: str = "id") -> None:
+    """Advances PostgreSQL serial/identity sequence after explicit-ID seed inserts."""
+    db.execute(
+        text(
+            f"SELECT setval(pg_get_serial_sequence('{table_name}', '{pk_col}'), "
+            f"COALESCE((SELECT MAX({pk_col}) FROM {table_name}), 1), true)"
+        )
+    )
+
+
 def init_db(engine) -> None:
     """Synchronizes database schema and default seeds for fresh or existing databases."""
-    # 1. Ensure all defined tables exist
-    Base.metadata.create_all(bind=engine)
+    dialect_name = engine.dialect.name
 
-    # 2. Check and apply lightweight column migrations for existing databases
-    inspector = inspect(engine)
-    if "orders" in inspector.get_table_names():
-        columns = [c["name"] for c in inspector.get_columns("orders")]
-        if "tracking_token" not in columns:
-            logger.info("Migrating schema: adding tracking_token column to orders table")
-            with engine.begin() as conn:
-                conn.execute(text("ALTER TABLE orders ADD COLUMN tracking_token VARCHAR(255)"))
+    # 1. Prefer Alembic upgrade head for persistent databases; fall back to create_all
+    if not _run_alembic_upgrade(engine):
+        Base.metadata.create_all(bind=engine)
 
-    # 3. Seed default Business and Customer if not present
+    # 2. SQLite-only legacy fallback for pre-migration dev.db files
+    if dialect_name == "sqlite":
+        inspector = inspect(engine)
+        if "orders" in inspector.get_table_names():
+            columns = [c["name"] for c in inspector.get_columns("orders")]
+            if "tracking_token" not in columns:
+                logger.info("Migrating SQLite schema: adding tracking_token column to orders table")
+                with engine.begin() as conn:
+                    conn.execute(text("ALTER TABLE orders ADD COLUMN tracking_token VARCHAR(255)"))
+
+    # 3. Idempotently seed default Business, Customer, and MenuItems
     with Session(engine) as db:
+        seeded_explicit_ids = False
+
         biz = db.get(Business, 1)
         if not biz:
             biz = Business(
@@ -43,6 +84,7 @@ def init_db(engine) -> None:
             )
             db.add(biz)
             db.commit()
+            seeded_explicit_ids = True
 
         cust = db.get(Customer, 1)
         if not cust:
@@ -55,8 +97,14 @@ def init_db(engine) -> None:
             )
             db.add(cust)
             db.commit()
+            seeded_explicit_ids = True
 
-        # 4. Seed default bakery menu items if missing
+        if dialect_name == "postgresql" and seeded_explicit_ids:
+            _sync_postgres_sequence(db, "businesses")
+            _sync_postgres_sequence(db, "customers")
+            db.commit()
+
+        # 4. Seed default bakery menu items if missing (idempotent)
         existing_items = (
             db.execute(select(MenuItem).where(MenuItem.business_id == 1)).scalars().all()
         )

@@ -9,3 +9,4 @@ export { VoiceMessageCard } from './VoiceMessageCard';
 export { HoldToTalk } from './HoldToTalk';
 export { ToastProvider } from './Toast';
 export { useToast } from './useToast';
+export { ConnectionBanner } from './ConnectionBanner';

@@ -420,8 +420,15 @@ function filterOrders(orders: OrderSummary[], filters: { status?: OrderStatus; b
 // ============================================
 
 export const handlers = [
-  // Health
+  // Health - match both relative and absolute URL for MSW
   http.get('/api/health', () => {
+    return HttpResponse.json<HealthResponse>({
+      status: 'ok',
+      database: 'ok',
+      version: '0.1.0',
+    });
+  }),
+  http.get('http://localhost:8000/api/health', () => {
     return HttpResponse.json<HealthResponse>({
       status: 'ok',
       database: 'ok',

@@ -5,16 +5,83 @@ Supports draft, approve, auto-send, and template rendering.
 """
 
 import json
+import logging
 from datetime import datetime, timezone
 from typing import Any
 
-from backend.app.db.models import Business, Message, Outbox
+from backend.app.db.models import AudioCache, Business, Message, Order, Outbox
 from backend.app.engine.lexicon_loader import load_lexicon
+from backend.app.gnani.tts import DEFAULT_MODEL, DEFAULT_VOICES, get_cache_key, tts
+from sqlalchemy import select
 from sqlalchemy.orm import Session
+
+logger = logging.getLogger(__name__)
 
 
 def utc_now() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def _synthesize_and_store_audio(
+    db: Session, text: str, lang: str, source: str = "pilot"
+) -> str | None:
+    """Synthesizes TTS audio for an outbound message and stores it in AudioCache.
+
+    Returns the AudioCache key if successful, or None if TTS fails/is unconfigured.
+    """
+    clean_text = text.strip()
+    if not clean_text:
+        return None
+    voice_name = DEFAULT_VOICES.get(lang.lower(), "Poorvi")
+    cache_key = get_cache_key(clean_text, lang, voice_name, DEFAULT_MODEL)
+    try:
+        wav_bytes = tts(clean_text, lang=lang, db=db, source=source)
+    except Exception as exc:
+        logger.warning("Outbox TTS synthesis skipped/failed: %s", exc)
+        return None
+
+    if not wav_bytes:
+        return None
+
+    # Ensure AudioCache has the entry even if tts() was mocked in a test
+    existing = db.execute(
+        select(AudioCache).where(AudioCache.key == cache_key)
+    ).scalar_one_or_none()
+    if existing is None:
+        entry = AudioCache(
+            key=cache_key,
+            wav_bytes=wav_bytes,
+            size=len(wav_bytes),
+            last_used_at=utc_now(),
+        )
+        db.add(entry)
+        db.flush()
+    return cache_key
+
+
+def get_order_voice_urls(db: Session, order_id: int) -> list[str]:
+    """Returns playable /api/audio/{id} URLs for outbound voice updates of an order."""
+    msgs = (
+        db.execute(
+            select(Message)
+            .where(Message.order_id == order_id, Message.direction == "out")
+            .order_by(Message.at.asc())
+        )
+        .scalars()
+        .all()
+    )
+    urls: list[str] = []
+    for msg in msgs:
+        if msg.audio_ref:
+            if (
+                msg.audio_ref.startswith("http://")
+                or msg.audio_ref.startswith("https://")
+                or msg.audio_ref.startswith("/")
+            ):
+                urls.append(msg.audio_ref)
+            else:
+                urls.append(f"/api/audio/{msg.audio_ref}")
+    return urls
 
 
 def render_template(lang: str, template_key: str, slots: dict[str, Any]) -> str:
@@ -95,14 +162,18 @@ def create_outbox_item(
     db.flush()
 
     if auto_send:
+        order = db.get(Order, order_id)
+        business_id = order.business_id if order else 1
+        audio_key = _synthesize_and_store_audio(db, rendered, lang, source="pilot")
         # Record into Message table as outbound message
         msg = Message(
-            business_id=1,  # resolved or mapped from order
+            business_id=business_id,
             order_id=order_id,
             party=to_party,
             direction="out",
             channel="simulator",
             text=rendered,
+            audio_ref=audio_key,
             lang=lang,
             at=utc_now(),
         )
@@ -122,13 +193,18 @@ def approve_outbox_item(db: Session, outbox_id: int) -> Outbox:
     outbox.state = "sent"
     outbox.sent_at = utc_now()
 
+    order = db.get(Order, outbox.order_id)
+    business_id = order.business_id if order else 1
+    audio_key = _synthesize_and_store_audio(db, outbox.rendered_text, outbox.lang, source="pilot")
+
     msg = Message(
-        business_id=1,
+        business_id=business_id,
         order_id=outbox.order_id,
         party=outbox.to_party,
         direction="out",
         channel="simulator",
         text=outbox.rendered_text,
+        audio_ref=audio_key,
         lang=outbox.lang,
         at=utc_now(),
     )

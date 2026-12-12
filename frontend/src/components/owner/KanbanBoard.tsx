@@ -28,27 +28,29 @@ export function KanbanBoard({ selectedOrderId, onSelectOrder, filterStatus = 'AL
 
   if (isLoading) {
     return (
-      <div className={cn('xl:col-span-4 space-y-4', className)}>
-        {KANBAN_COLUMNS.map(col => (
-          <div key={col.id} className="bg-white rounded-2xl border border-stone-200 p-4 min-h-[400px]">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-semibold text-stone-900">{col.title}</h3>
-              <div className="w-8 h-8 rounded-full bg-stone-200 animate-pulse" />
+      <div className={cn('flex-1 overflow-x-auto', className)}>
+        <div className="flex gap-3 min-w-max p-3">
+          {KANBAN_COLUMNS.map(col => (
+            <div key={col.id} className="bg-white rounded-2xl border border-stone-200 p-4 min-w-[280px] min-h-[400px] flex-shrink-0">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="font-semibold text-stone-900">{col.title}</h3>
+                <div className="w-8 h-8 rounded-full bg-stone-200 animate-pulse" />
+              </div>
+              <div className="space-y-3">
+                {[1, 2, 3].map(i => (
+                  <div key={i} className="h-24 bg-stone-100 rounded-xl animate-pulse" />
+                ))}
+              </div>
             </div>
-            <div className="space-y-3">
-              {[1, 2, 3].map(i => (
-                <div key={i} className="h-24 bg-stone-100 rounded-xl animate-pulse" />
-              ))}
-            </div>
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className={cn('xl:col-span-4', className)}>
+      <div className={cn('flex-1 overflow-x-auto', className)}>
         <div className="bg-rose-50 border border-rose-200 rounded-xl p-6 text-center">
           <p className="text-rose-700">Failed to load orders</p>
           <button className="btn-secondary mt-2" onClick={() => window.location.reload()}>
@@ -60,9 +62,9 @@ export function KanbanBoard({ selectedOrderId, onSelectOrder, filterStatus = 'AL
   }
 
   return (
-    <div className={cn('xl:col-span-4 border-r border-stone-200 bg-stone-50 flex flex-col', className)}>
+    <div className={cn('flex-1 overflow-x-auto border-r border-stone-200 bg-stone-50 flex flex-col', className)}>
       {/* Filter Bar */}
-      <div className="p-4 border-b border-stone-200">
+      <div className="p-4 border-b border-stone-200 flex-shrink-0">
         <div className="flex items-center gap-1 bg-stone-100 p-1 rounded-xl w-full">
           {[
             { id: 'ALL', label: `All (${orders.length})` },
@@ -76,7 +78,7 @@ export function KanbanBoard({ selectedOrderId, onSelectOrder, filterStatus = 'AL
               key={tab.id}
               onClick={() => onFilterStatusChange?.(tab.id as OrderStatus | 'ALL')}
               className={cn(
-                'flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold transition-all',
+                'flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold transition-all whitespace-nowrap',
                 filterStatus === tab.id
                   ? 'bg-white text-stone-900 shadow-xs'
                   : 'text-stone-500 hover:text-stone-900'
@@ -88,8 +90,8 @@ export function KanbanBoard({ selectedOrderId, onSelectOrder, filterStatus = 'AL
         </div>
       </div>
 
-      {/* Kanban Columns */}
-      <div className="flex-1 overflow-y-auto grid grid-cols-4 gap-3 p-3 min-h-0">
+      {/* Kanban Columns - Horizontal Scroll */}
+      <div className="flex-1 flex gap-3 p-3 min-h-0 min-w-max">
         {columns.map((column) => (
           <KanbanColumn
             key={column.id}
