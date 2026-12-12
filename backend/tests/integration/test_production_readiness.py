@@ -11,6 +11,7 @@ Integration tests for production readiness:
 
 import json
 import os
+import time
 
 import pytest
 from backend.app.db.base import Base
@@ -299,3 +300,39 @@ def test_restart_persistence_order_and_reminders(tmp_path):
     finally:
         app.dependency_overrides.clear()
         engine2.dispose()
+
+
+@pytest.mark.integration
+def test_real_lifespan_startup_fresh_and_premigrated_sqlite(tmp_path, monkeypatch):
+    """Starts the app via the real lifespan on a fresh and pre-migrated SQLite file within 10s."""
+    import backend.app.db.session as db_session_mod
+    import backend.app.main as main_mod
+
+    db_file = tmp_path / "lifespan_startup.db"
+    db_url = f"sqlite:///{db_file.as_posix()}"
+
+    for phase in ("fresh", "pre-migrated"):
+        test_engine = create_engine(db_url, connect_args={"check_same_thread": False})
+        monkeypatch.setattr(db_session_mod, "engine", test_engine)
+        monkeypatch.setattr(main_mod, "engine", test_engine)
+        TestSession = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
+
+        def _override_db():
+            db = TestSession()
+            try:
+                yield db
+            finally:
+                db.close()
+
+        app.dependency_overrides[get_db] = _override_db
+        try:
+            t0 = time.monotonic()
+            with TestClient(app) as client:
+                resp = client.get("/api/health")
+                assert resp.status_code == 200, f"{phase} health check failed: {resp.text}"
+                assert resp.json() == {"status": "ok", "database": "ok"}
+            elapsed = time.monotonic() - t0
+            assert elapsed < 10.0, f"{phase} lifespan startup took {elapsed:.2f}s (>= 10s)"
+        finally:
+            app.dependency_overrides.clear()
+            test_engine.dispose()

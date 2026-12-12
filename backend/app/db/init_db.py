@@ -16,8 +16,16 @@ from sqlalchemy.orm import Session
 logger = logging.getLogger(__name__)
 
 
+def _log_step(msg: str, *args: object) -> None:
+    """Logs init_db steps to module logger and uvicorn logger when running under Uvicorn."""
+    logger.info(msg, *args)
+    uv_logger = logging.getLogger("uvicorn")
+    if uv_logger.handlers:
+        uv_logger.info(msg, *args)
+
+
 def _run_alembic_upgrade(engine) -> bool:
-    """Attempts to run `alembic upgrade head` against the given engine's URL."""
+    """Attempts to run `alembic upgrade head` using the given engine."""
     url_str = engine.url.render_as_string(hide_password=False)
     if ":memory:" in url_str:
         return False
@@ -32,8 +40,12 @@ def _run_alembic_upgrade(engine) -> bool:
         from alembic import command
 
         cfg = Config(str(alembic_ini))
-        cfg.set_main_option("sqlalchemy.url", url_str)
-        command.upgrade(cfg, "head")
+        cfg.attributes["configure_logger"] = False
+        # Escape '%' for ConfigParser interpolation while passing the active connection
+        cfg.set_main_option("sqlalchemy.url", url_str.replace("%", "%%"))
+        with engine.connect() as connection:
+            cfg.attributes["connection"] = connection
+            command.upgrade(cfg, "head")
         return True
     except Exception as exc:
         logger.warning("Alembic upgrade head skipped/failed (%s); falling back to create_all", exc)
@@ -53,10 +65,14 @@ def _sync_postgres_sequence(db: Session, table_name: str, pk_col: str = "id") ->
 def init_db(engine) -> None:
     """Synchronizes database schema and default seeds for fresh or existing databases."""
     dialect_name = engine.dialect.name
+    _log_step("init_db: starting schema initialization (dialect=%s)", dialect_name)
 
     # 1. Prefer Alembic upgrade head for persistent databases; fall back to create_all
+    _log_step("init_db: running alembic upgrade head")
     if not _run_alembic_upgrade(engine):
+        _log_step("init_db: running Base.metadata.create_all fallback")
         Base.metadata.create_all(bind=engine)
+    _log_step("init_db: schema migration step complete")
 
     # 2. SQLite-only legacy fallback for pre-migration dev.db files
     if dialect_name == "sqlite":
@@ -64,11 +80,12 @@ def init_db(engine) -> None:
         if "orders" in inspector.get_table_names():
             columns = [c["name"] for c in inspector.get_columns("orders")]
             if "tracking_token" not in columns:
-                logger.info("Migrating SQLite schema: adding tracking_token column to orders table")
+                _log_step("init_db: migrating SQLite schema (adding orders.tracking_token)")
                 with engine.begin() as conn:
                     conn.execute(text("ALTER TABLE orders ADD COLUMN tracking_token VARCHAR(255)"))
 
     # 3. Idempotently seed default Business, Customer, and MenuItems
+    _log_step("init_db: seeding default business, customer, and menu items")
     with Session(engine) as db:
         seeded_explicit_ids = False
 
@@ -100,6 +117,7 @@ def init_db(engine) -> None:
             seeded_explicit_ids = True
 
         if dialect_name == "postgresql" and seeded_explicit_ids:
+            _log_step("init_db: syncing PostgreSQL sequences")
             _sync_postgres_sequence(db, "businesses")
             _sync_postgres_sequence(db, "customers")
             db.commit()
@@ -138,3 +156,4 @@ def init_db(engine) -> None:
                 )
             )
         db.commit()
+    _log_step("init_db: completed successfully")
