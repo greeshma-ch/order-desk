@@ -8,6 +8,7 @@ import base64
 import json
 from datetime import datetime, timedelta, timezone
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from backend.app.db.models import Business, Customer, MenuItem, Order, OrderEvent, Outbox
 from backend.app.db.session import get_db
@@ -509,7 +510,16 @@ def handle_owner_text(req: OwnerTextRequest, db: Session = Depends(get_db)):
                 draft.template_key == "order_confirmed"
                 and order.status == OrderState.AWAITING_OWNER.value
             ):
-                transition_order(order, "ACCEPT", db=db)
+                try:
+                    draft_slots = json.loads(draft.slots_json or "{}")
+                except Exception:
+                    draft_slots = {}
+                accept_payload: dict[str, Any] = {}
+                if draft_slots.get("ready_at"):
+                    accept_payload["ready_at"] = draft_slots["ready_at"]
+                if draft_slots.get("eta_minutes") is not None:
+                    accept_payload["eta_minutes"] = draft_slots["eta_minutes"]
+                transition_order(order, "ACCEPT", db=db, payload=accept_payload)
                 cancel_order_reminders(db, order.id)
             elif draft.template_key == "order_rejected":
                 transition_order(order, "REJECT", db=db)
@@ -633,11 +643,24 @@ def handle_owner_text(req: OwnerTextRequest, db: Session = Depends(get_db)):
     elif cmd.intent == "ACCEPT":
         tmpl_key = "order_confirmed"
         readback_tmpl_key = "owner_readback_accept"
-        ready_at = cmd.ready_at or (datetime.now(timezone.utc) + timedelta(minutes=30))
-        ready_str = ready_at.strftime("%I:%M %p")
-        slots.update({"ready_time": ready_str})
+        eta_mins = cmd.eta_minutes
+        now_utc = datetime.now(timezone.utc)
+        ready_at = cmd.ready_at or (now_utc + timedelta(minutes=eta_mins or 30))
+        if ready_at.tzinfo is None:
+            ready_at = ready_at.replace(tzinfo=timezone.utc)
+        if eta_mins is None:
+            eta_mins = max(1, round((ready_at - now_utc).total_seconds() / 60))
+        tz_name = business.tz if business and business.tz else "Asia/Kolkata"
+        ready_str = ready_at.astimezone(ZoneInfo(tz_name)).strftime("%I:%M %p")
+        slots.update(
+            {
+                "ready_time": ready_str,
+                "ready_at": ready_at.isoformat(),
+                "eta_minutes": eta_mins,
+            }
+        )
         trans_event = "ACCEPT"
-        trans_payload = {"ready_at": ready_at}
+        trans_payload = {"ready_at": ready_at, "eta_minutes": eta_mins}
 
     elif cmd.intent == "UNAVAILABLE":
         tmpl_key = "item_unavailable"
@@ -764,7 +787,16 @@ def approve_outbox_message(outbox_id: int, db: Session = Depends(get_db)):
             outbox.template_key == "order_confirmed"
             and order.status == OrderState.AWAITING_OWNER.value
         ):
-            transition_order(order, "ACCEPT", db=db)
+            try:
+                outbox_slots = json.loads(outbox.slots_json or "{}")
+            except Exception:
+                outbox_slots = {}
+            accept_payload: dict[str, Any] = {}
+            if outbox_slots.get("ready_at"):
+                accept_payload["ready_at"] = outbox_slots["ready_at"]
+            if outbox_slots.get("eta_minutes") is not None:
+                accept_payload["eta_minutes"] = outbox_slots["eta_minutes"]
+            transition_order(order, "ACCEPT", db=db, payload=accept_payload)
             cancel_order_reminders(db, order.id)
         elif outbox.template_key == "order_ready_pickup":
             transition_order(order, "READY", db=db)

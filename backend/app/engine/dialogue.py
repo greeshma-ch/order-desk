@@ -512,20 +512,8 @@ def process_customer_message(
         if primary.get("quantity"):
             session.slots["quantity"] = primary["quantity"]
 
-    if parsed.get("weight_kg"):
-        session.slots["weight_kg"] = parsed["weight_kg"]
-        if session.slots.get("items"):
-            session.slots["items"][0]["weight_kg"] = parsed["weight_kg"]
-    if parsed.get("weight_gram"):
-        session.slots["weight_gram"] = parsed["weight_gram"]
-        if session.slots.get("items"):
-            session.slots["items"][0]["weight_gram"] = parsed["weight_gram"]
-    if parsed.get("quantity") and not session.slots.get("quantity"):
-        session.slots["quantity"] = parsed["quantity"]
-    if parsed.get("target_datetime"):
-        session.slots["target_datetime"] = parsed["target_datetime"]
-    if parsed.get("mode"):
-        session.slots["mode"] = parsed["mode"]
+    # Determine if this turn is an address reply (must not populate quantity/weight from address numbers)
+    is_address_turn = False
     if parsed.get("address_text"):
         clean = text.strip()
         has_cue = bool(re.search(r"\b(?:delivery|deliver|address|pata|thikana)\b", clean.lower()))
@@ -540,6 +528,8 @@ def process_customer_message(
             session.slots["address"] = clean
         else:
             session.slots["address"] = parsed["address_text"]
+        if not parsed.get("items"):
+            is_address_turn = True
     elif session.slots.get("mode") == "delivery" and not session.slots.get("address"):
         clean = text.strip()
         is_mode_utterance = bool(
@@ -557,6 +547,23 @@ def process_customer_message(
             and len(clean) >= 3
         ):
             session.slots["address"] = clean
+            is_address_turn = True
+
+    if not is_address_turn:
+        if parsed.get("weight_kg"):
+            session.slots["weight_kg"] = parsed["weight_kg"]
+            if session.slots.get("items"):
+                session.slots["items"][0]["weight_kg"] = parsed["weight_kg"]
+        if parsed.get("weight_gram"):
+            session.slots["weight_gram"] = parsed["weight_gram"]
+            if session.slots.get("items"):
+                session.slots["items"][0]["weight_gram"] = parsed["weight_gram"]
+        if parsed.get("quantity") and not session.slots.get("quantity"):
+            session.slots["quantity"] = parsed["quantity"]
+    if parsed.get("target_datetime"):
+        session.slots["target_datetime"] = parsed["target_datetime"]
+    if parsed.get("mode"):
+        session.slots["mode"] = parsed["mode"]
     if parsed.get("message_on_cake"):
         session.slots["message_on_cake"] = parsed["message_on_cake"]
     if parsed.get("modifiers"):

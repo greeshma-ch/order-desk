@@ -8,6 +8,7 @@ Deterministic order state machine per SPEC section 8:
 """
 
 import json
+from datetime import datetime
 from enum import Enum
 from typing import Any
 
@@ -175,8 +176,14 @@ def transition_order(*args: Any, **kwargs: Any) -> Order:
         if "rider" in payload:
             order.rider_name = str(payload["rider"])
 
-    if new_status == OrderState.CONFIRMED and "ready_at" in payload:
-        order.eta_ready_at = payload["ready_at"]
+    if new_status == OrderState.CONFIRMED:
+        if "ready_at" in payload and payload["ready_at"] is not None:
+            ready_val = payload["ready_at"]
+            if isinstance(ready_val, str):
+                ready_val = datetime.fromisoformat(ready_val)
+            order.eta_ready_at = ready_val
+        if "eta_minutes" in payload and payload["eta_minutes"] is not None:
+            order.delivery_eta_minutes = int(payload["eta_minutes"])
 
     # Append audit log event
     evt_type = event or kwargs.get("event_type") or "STATUS_CHANGE"

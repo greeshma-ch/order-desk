@@ -336,3 +336,140 @@ def test_real_lifespan_startup_fresh_and_premigrated_sqlite(tmp_path, monkeypatc
         finally:
             app.dependency_overrides.clear()
             test_engine.dispose()
+
+
+@pytest.mark.integration
+def test_owner_accept_with_eta_sets_eta_ready_at_event_and_voice(
+    client: TestClient, db_session: Session, monkeypatch
+):
+    """Owner 'order X accept kar lo, 30 minute mein' stores eta_ready_at, ACCEPT payload, and voice."""
+    from datetime import datetime, timezone
+
+    from backend.app.db.models import OrderEvent
+
+    sample_wav = generate_test_wav(0.3)
+    monkeypatch.setattr("backend.app.engine.outbox.tts", lambda *a, **kw: sample_wav)
+
+    reset_session(1, 701)
+    client.post(
+        "/api/customer/text",
+        json={
+            "business_id": 1,
+            "customer_id": 701,
+            "text": "1 kg chocolate cake kal 5 baje pickup",
+        },
+    )
+    conf = client.post(
+        "/api/customer/text",
+        json={"business_id": 1, "customer_id": 701, "text": "haan"},
+    ).json()
+    order_id = conf["order_id"]
+    tracking_url = conf["tracking_url"]
+
+    before_accept = datetime.now(timezone.utc)
+    r_cmd = client.post(
+        "/api/owner/command",
+        json={
+            "business_id": 1,
+            "text": f"order {order_id} accept kar lo, 30 minute mein",
+            "lang": "hinglish",
+        },
+    )
+    assert r_cmd.status_code == 200
+    assert r_cmd.json()["intent"] == "ACCEPT"
+
+    r_yes = client.post(
+        "/api/owner/command",
+        json={"business_id": 1, "text": "haan", "lang": "hinglish"},
+    )
+    assert r_yes.status_code == 200
+
+    order = db_session.get(Order, order_id)
+    db_session.refresh(order)
+    assert order.status == "CONFIRMED"
+    assert order.eta_ready_at is not None
+    assert order.delivery_eta_minutes == 30
+
+    eta_utc = order.eta_ready_at
+    if eta_utc.tzinfo is None:
+        eta_utc = eta_utc.replace(tzinfo=timezone.utc)
+    delta_mins = (eta_utc - before_accept).total_seconds() / 60.0
+    assert 29.0 <= delta_mins <= 31.5
+
+    # ACCEPT event payload includes ETA
+    accept_ev = (
+        db_session.execute(
+            select(OrderEvent).where(OrderEvent.order_id == order_id, OrderEvent.type == "ACCEPT")
+        )
+        .scalars()
+        .first()
+    )
+    assert accept_ev is not None
+    ev_payload = json.loads(accept_ev.payload_json)
+    assert ev_payload["extra"]["eta_minutes"] == 30
+    assert ev_payload["extra"]["ready_at"] is not None
+
+    # /api/owner/orders & /api/track/{token} expose eta_ready_at, delivery_eta_minutes, and voice URL
+    owner_orders = client.get("/api/owner/orders?business_id=1").json()["orders"]
+    matched = [o for o in owner_orders if o["id"] == order_id][0]
+    assert matched["eta_ready_at"] is not None
+    assert matched["delivery_eta_minutes"] == 30
+    assert len(matched["voice_message_urls"]) >= 1
+
+    track_data = client.get(tracking_url).json()
+    assert track_data["eta_ready_at"] is not None
+    assert track_data["delivery_eta_minutes"] == 30
+    assert len(track_data["voice_message_urls"]) >= 1
+    audio_resp = client.get(track_data["voice_message_urls"][-1])
+    assert audio_resp.status_code == 200
+    assert audio_resp.content == sample_wav
+
+
+@pytest.mark.integration
+def test_address_number_never_populates_quantity_or_weight(client: TestClient, db_session: Session):
+    """Numbers inside an address ('Flat 401, Lotus Apartments, MG Road') must not set quantity=401."""
+    from backend.app.engine.dialogue import get_or_create_session
+    from backend.app.engine.parse.order_parser import parse_order_text
+
+    parsed_addr = parse_order_text("Flat 401, Lotus Apartments, MG Road", menu=[])
+    assert parsed_addr["quantity"] is None
+    assert parsed_addr["weight_kg"] is None
+    assert parsed_addr["weight_gram"] is None
+    assert parsed_addr["address_text"] == "Flat 401, Lotus Apartments, MG Road"
+
+    reset_session(1, 702)
+    client.post(
+        "/api/customer/text",
+        json={
+            "business_id": 1,
+            "customer_id": 702,
+            "text": "1 kg chocolate cake kal shaam 6 baje",
+        },
+    )
+    client.post(
+        "/api/customer/text",
+        json={"business_id": 1, "customer_id": 702, "text": "home delivery"},
+    )
+    r3 = client.post(
+        "/api/customer/text",
+        json={
+            "business_id": 1,
+            "customer_id": 702,
+            "text": "Flat 401, Lotus Apartments, MG Road",
+        },
+    )
+    assert r3.status_code == 200
+    session = get_or_create_session(1, 702)
+    assert session.slots.get("quantity") is None
+    assert session.slots.get("weight_kg") == 1.0
+    assert session.slots.get("address") == "Flat 401, Lotus Apartments, MG Road"
+
+    r4 = client.post(
+        "/api/customer/text",
+        json={"business_id": 1, "customer_id": 702, "text": "haan"},
+    )
+    assert r4.status_code == 200
+    order = db_session.get(Order, r4.json()["order_id"])
+    items = json.loads(order.items_json)
+    assert items[0]["weight_kg"] == 1.0
+    assert items[0].get("quantity") is None

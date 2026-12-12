@@ -6,7 +6,7 @@ Handles intent recognition, entity extraction, order_ref resolution, and ambigui
 
 import re
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from backend.app.engine.normalizer import normalize_text
@@ -320,12 +320,16 @@ def parse_owner_command(
     ready_at = t_res.get("target_datetime")
 
     if has_accept or (has_ready and ready_at is not None):
+        eta_mins = _extract_minutes(text)
+        if ready_at is None and eta_mins is not None:
+            ready_at = datetime.now(timezone.utc) + timedelta(minutes=eta_mins)
         return OwnerCommand(
             intent="ACCEPT",
             order_id=order_id,
             order_ref_raw=order_ref_raw,
             ambiguous=ambiguous,
             candidate_order_ids=candidates,
+            eta_minutes=eta_mins,
             ready_at=ready_at,
         )
 

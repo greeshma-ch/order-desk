@@ -291,9 +291,14 @@ def parse_order_text(
             seen_names[name] = len(consolidated_items)
             consolidated_items.append(it)
 
-    # Top-level quantity/weight: apply only when the turn parsed no items
+    # Top-level quantity/weight: apply only when the turn parsed no items and is not an address-only turn
     if not consolidated_items:
-        overall_qty = parse_quantity_and_unit(norm_text)
+        qty_text = norm_text
+        if address:
+            norm_addr = normalize_text(address).lower()
+            if norm_addr:
+                qty_text = re.sub(re.escape(norm_addr), " ", qty_text).strip()
+        overall_qty = parse_quantity_and_unit(qty_text) if qty_text else {}
         top_weight_kg = overall_qty.get("weight_kg")
         top_weight_gram = overall_qty.get("weight_gram")
         top_quantity = overall_qty.get("quantity")
