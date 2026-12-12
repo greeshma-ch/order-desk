@@ -244,7 +244,9 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerOrdersListResponse"
+                }
               }
             }
           },
@@ -285,7 +287,9 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerOrderDetailResponse"
+                }
               }
             }
           },
@@ -525,7 +529,9 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/OutboxApproveResponse"
+                }
               }
             }
           },
@@ -567,7 +573,9 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerMenuResponse"
+                }
               }
             }
           },
@@ -842,6 +850,48 @@
         }
       }
     },
+    "/api/audio/{audio_id}": {
+      "get": {
+        "tags": [
+          "Tracking"
+        ],
+        "summary": "Get Audio File",
+        "description": "Serves synthesized Timbre voice update WAV audio stored in the database.",
+        "operationId": "get_audio_file_api_audio__audio_id__get",
+        "parameters": [
+          {
+            "name": "audio_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Audio Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "audio/wav": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/": {
       "get": {
         "summary": "Root",
@@ -1042,6 +1092,36 @@
               }
             ],
             "title": "Clarification Count"
+          },
+          "tracking_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tracking Token"
+          },
+          "tracking_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tracking Url"
+          },
+          "voice_message_urls": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Voice Message Urls",
+            "default": []
           }
         },
         "type": "object",
@@ -1091,6 +1171,34 @@
         ],
         "title": "CustomerTextRequest"
       },
+      "DraftOutboxOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "template_key": {
+            "type": "string",
+            "title": "Template Key"
+          },
+          "rendered_text": {
+            "type": "string",
+            "title": "Rendered Text"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "template_key",
+          "rendered_text",
+          "state"
+        ],
+        "title": "DraftOutboxOut"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1103,6 +1211,55 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "MenuItemOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "prep_minutes": {
+            "type": "integer",
+            "title": "Prep Minutes"
+          },
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "category",
+          "unit",
+          "prep_minutes",
+          "available"
+        ],
+        "title": "MenuItemOut"
       },
       "MenuUpdateRequest": {
         "properties": {
@@ -1326,6 +1483,70 @@
         ],
         "title": "OrderTrackResponse"
       },
+      "OutboxApproveResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "outbox_id": {
+            "type": "integer",
+            "title": "Outbox Id"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "order_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Id"
+          },
+          "tracking_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tracking Token"
+          },
+          "tracking_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tracking Url"
+          },
+          "voice_message_urls": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Voice Message Urls",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "outbox_id",
+          "state"
+        ],
+        "title": "OutboxApproveResponse"
+      },
       "OwnerCommandResponse": {
         "properties": {
           "reply_text": {
@@ -1379,6 +1600,36 @@
               }
             ],
             "title": "State"
+          },
+          "tracking_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tracking Token"
+          },
+          "tracking_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tracking Url"
+          },
+          "voice_message_urls": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Voice Message Urls",
+            "default": []
           }
         },
         "type": "object",
@@ -1387,6 +1638,393 @@
           "intent"
         ],
         "title": "OwnerCommandResponse"
+      },
+      "OwnerMenuResponse": {
+        "properties": {
+          "menu": {
+            "items": {
+              "$ref": "#/components/schemas/MenuItemOut"
+            },
+            "type": "array",
+            "title": "Menu"
+          }
+        },
+        "type": "object",
+        "required": [
+          "menu"
+        ],
+        "title": "OwnerMenuResponse"
+      },
+      "OwnerOrderDetailCustomer": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "lang": {
+            "type": "string",
+            "title": "Lang"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "lang"
+        ],
+        "title": "OwnerOrderDetailCustomer"
+      },
+      "OwnerOrderDetailResponse": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "business_id": {
+            "type": "integer",
+            "title": "Business Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "customer": {
+            "$ref": "#/components/schemas/OwnerOrderDetailCustomer"
+          },
+          "items": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "mode": {
+            "type": "string",
+            "title": "Mode"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "eta_ready_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eta Ready At"
+          },
+          "delivery_eta_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery Eta Minutes"
+          },
+          "rider_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rider Name"
+          },
+          "tracking_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tracking Token"
+          },
+          "tracking_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tracking Url"
+          },
+          "voice_message_urls": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Voice Message Urls"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/OwnerOrderEventOut"
+            },
+            "type": "array",
+            "title": "Events"
+          },
+          "outbox": {
+            "items": {
+              "$ref": "#/components/schemas/OwnerOrderOutboxOut"
+            },
+            "type": "array",
+            "title": "Outbox"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "business_id",
+          "status",
+          "customer",
+          "items",
+          "mode",
+          "voice_message_urls",
+          "created_at",
+          "events",
+          "outbox"
+        ],
+        "title": "OwnerOrderDetailResponse"
+      },
+      "OwnerOrderEventOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "payload": {
+            "type": "string",
+            "title": "Payload"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "payload",
+          "at"
+        ],
+        "title": "OwnerOrderEventOut"
+      },
+      "OwnerOrderOutboxOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "to_party": {
+            "type": "string",
+            "title": "To Party"
+          },
+          "template_key": {
+            "type": "string",
+            "title": "Template Key"
+          },
+          "rendered_text": {
+            "type": "string",
+            "title": "Rendered Text"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "to_party",
+          "template_key",
+          "rendered_text",
+          "state",
+          "created_at"
+        ],
+        "title": "OwnerOrderOutboxOut"
+      },
+      "OwnerOrderSummary": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "customer_name": {
+            "type": "string",
+            "title": "Customer Name"
+          },
+          "customer_lang": {
+            "type": "string",
+            "title": "Customer Lang"
+          },
+          "items": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "mode": {
+            "type": "string",
+            "title": "Mode"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "eta_ready_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eta Ready At"
+          },
+          "delivery_eta_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery Eta Minutes"
+          },
+          "tracking_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tracking Token"
+          },
+          "tracking_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tracking Url"
+          },
+          "voice_message_urls": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Voice Message Urls"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "draft_outbox": {
+            "items": {
+              "$ref": "#/components/schemas/DraftOutboxOut"
+            },
+            "type": "array",
+            "title": "Draft Outbox"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "customer_name",
+          "customer_lang",
+          "items",
+          "mode",
+          "voice_message_urls",
+          "created_at",
+          "draft_outbox"
+        ],
+        "title": "OwnerOrderSummary"
+      },
+      "OwnerOrdersListResponse": {
+        "properties": {
+          "orders": {
+            "items": {
+              "$ref": "#/components/schemas/OwnerOrderSummary"
+            },
+            "type": "array",
+            "title": "Orders"
+          }
+        },
+        "type": "object",
+        "required": [
+          "orders"
+        ],
+        "title": "OwnerOrdersListResponse"
       },
       "OwnerTextRequest": {
         "properties": {
@@ -1546,6 +2184,36 @@
               }
             ],
             "title": "Clarification Count"
+          },
+          "tracking_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tracking Token"
+          },
+          "tracking_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tracking Url"
+          },
+          "voice_message_urls": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Voice Message Urls",
+            "default": []
           }
         },
         "type": "object",
