@@ -90,7 +90,8 @@ describe('CustomerTracker component', () => {
     }));
 
     render(<CustomerTracker token="test-token" />);
-    expect(screen.queryByText('Voice Updates')).not.toBeInTheDocument();
+    expect(screen.getByText('Voice Updates')).toBeInTheDocument();
+    expect(screen.getByText('No voice updates yet')).toBeInTheDocument();
   });
 
   it('handles null voice_message_urls', () => {
@@ -99,7 +100,8 @@ describe('CustomerTracker component', () => {
     }));
 
     render(<CustomerTracker token="test-token" />);
-    expect(screen.queryByText('Voice Updates')).not.toBeInTheDocument();
+    expect(screen.getByText('Voice Updates')).toBeInTheDocument();
+    expect(screen.getByText('No voice updates yet')).toBeInTheDocument();
   });
 
   it('shows loading state', () => {

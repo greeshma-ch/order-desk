@@ -2,7 +2,7 @@
 import { useTrack } from '../api/client';
 import { StatusBadge } from '../components/shared';
 import type { OrderStatus } from '../types/api';
-import { AlertCircle, MapPin, RefreshCw } from 'lucide-react';
+import { AlertCircle, MapPin, RefreshCw, VolumeX } from 'lucide-react';
 
 const ORDER_STATUSES: OrderStatus[] = [
   'AWAITING_OWNER',
@@ -112,20 +112,31 @@ export function CustomerTracker({ token }: CustomerTrackerProps) {
           )}
         </section>
 
-        {voiceMessageUrls.length > 0 && (
-          <section className="rounded-2xl border border-stone-200 bg-white p-4 mb-4">
-            <h2 className="font-bold text-stone-900 mb-3">Voice Updates</h2>
+        <section className="rounded-2xl border border-stone-200 bg-white p-4 mb-4">
+          <h2 className="font-bold text-stone-900 mb-3">Voice Updates</h2>
+          {voiceMessageUrls.length > 0 ? (
             <ul className="space-y-3">
-              {voiceMessageUrls.map((url, index) => (
-                <li key={`${url}-${index}`}>
-                  <audio controls preload="none" src={url} className="w-full">
-                    Your browser does not support audio playback.
-                  </audio>
-                </li>
-              ))}
+              {voiceMessageUrls.map((url, index) => {
+                // Construct full audio URL: backend origin (VITE_API_BASE_URL without /api) + relative path
+                const apiBase = import.meta.env.VITE_API_BASE_URL || '/api';
+                const backendOrigin = apiBase.replace(/\/api$/, '');
+                const audioSrc = `${backendOrigin}${url}`;
+                return (
+                  <li key={`${url}-${index}`}>
+                    <audio controls preload="none" src={audioSrc} className="w-full">
+                      Your browser does not support audio playback.
+                    </audio>
+                  </li>
+                );
+              })}
             </ul>
-          </section>
-        )}
+          ) : (
+            <p className="text-sm text-stone-600 flex items-center gap-2">
+              <VolumeX className="w-4 h-4 shrink-0" aria-hidden="true" />
+              No voice updates yet
+            </p>
+          )}
+        </section>
 
         <button
           className="w-full py-2.5 rounded-xl bg-white border border-stone-200 text-stone-700 font-semibold flex items-center justify-center gap-2"

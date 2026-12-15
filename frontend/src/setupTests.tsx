@@ -39,7 +39,7 @@ const customRender = (ui: React.ReactElement, options?: { wrapper?: React.Compon
 // Re-export everything from testing-library
 // eslint-disable-next-line react-refresh/only-export-components -- test setup file, re-exports testing-library utilities
 export * from '@testing-library/react';
-// eslint-disable-next-line react-refresh/only-export-components -- test setup file, exports non-component test utilities
+
 export { customRender as render };
 
 // Establish API mocking before all tests

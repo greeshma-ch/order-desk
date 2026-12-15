@@ -47,7 +47,7 @@ export function ConnectionBanner() {
         ) : (
           <>
             <WifiOff className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>Backend unreachable at {apiBase} — showing cached/fallback data</span>
+            <span>Backend unreachable. Data may be out of date.</span>
           </>
         )}
         {!isMockMode && isLoading && (

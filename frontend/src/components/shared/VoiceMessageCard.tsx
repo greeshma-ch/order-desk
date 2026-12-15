@@ -19,8 +19,13 @@ export function VoiceMessageCard({ audioUrl, caption, language, timestamp, class
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const progressIntervalRef = useRef<ReturnType<typeof setInterval>>();
 
+  // Construct full audio URL: backend origin (VITE_API_BASE_URL without /api) + relative path
+  const apiBase = import.meta.env.VITE_API_BASE_URL || '/api';
+  const backendOrigin = apiBase.replace(/\/api$/, '');
+  const fullAudioUrl = `${backendOrigin}${audioUrl}`;
+
   useEffect(() => {
-    audioRef.current = new Audio(audioUrl);
+    audioRef.current = new Audio(fullAudioUrl);
     audioRef.current.addEventListener('loadedmetadata', () => {
       setDuration(audioRef.current?.duration || 0);
     });
@@ -33,7 +38,7 @@ export function VoiceMessageCard({ audioUrl, caption, language, timestamp, class
       audioRef.current?.pause();
       if (progressIntervalRef.current) clearInterval(progressIntervalRef.current);
     };
-  }, [audioUrl]);
+  }, [fullAudioUrl]);
 
   const togglePlay = () => {
     if (!audioRef.current) return;
