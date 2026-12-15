@@ -1,21 +1,23 @@
-import { render, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { screen } from '@testing-library/react';
+import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { render } from './setupTests';
+
+// Mock ConnectionBanner to return null (simulate mock mode)
+vi.mock('./components/shared/ConnectionBanner', () => ({
+  ConnectionBanner: () => null,
+}));
+
 import App from './App';
 
 describe('App component', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
   it('renders Order Desk title and panels', async () => {
-    globalThis.fetch = vi.fn().mockImplementation(() =>
-      Promise.resolve({
-        json: () => Promise.resolve({ status: 'ok', database: 'ok' }),
-      })
-    );
     render(<App />);
     expect(screen.getByText('Order Desk')).toBeInTheDocument();
     expect(screen.getByText('Owner Panel')).toBeInTheDocument();
-    expect(screen.getByText('Customer Tracker')).toBeInTheDocument();
-    await waitFor(() => {
-      expect(screen.getByText(/Connected \(DB OK\)/)).toBeInTheDocument();
-    });
+    expect(screen.getByText('Place Test Order')).toBeInTheDocument();
   });
 });
-

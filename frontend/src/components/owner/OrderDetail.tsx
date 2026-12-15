@@ -1,15 +1,16 @@
-// Order Detail Panel Component
-import { useState, useMemo, useEffect, useRef } from 'react';
+// Order Detail Panel Component - Non-blocking Drawer
+import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { cn } from '../../utils';
 import { LanguageBadge } from '../shared';
 import { formatINR } from '../../utils';
-import { Play, Pause, MapPin, PhoneCall, FileAudio, MessageSquare, Mic, Volume2, Send, RefreshCw, Wand2, ShoppingBag } from 'lucide-react';
+import { Play, Pause, MapPin, PhoneCall, FileAudio, MessageSquare, Mic, Volume2, Send, RefreshCw, Wand2, ShoppingBag, X } from 'lucide-react';
 import type { OrderSummary, OrderDetail as OrderDetailType, LanguageCode } from '../../types/api';
 
 interface OrderDetailProps {
   order: OrderDetailType | OrderSummary | null;
   onAction: (action: string, data?: Record<string, unknown>) => void;
   onSendConfirmation: () => void;
+  onClose: () => void;
   className?: string;
 }
 
@@ -20,7 +21,12 @@ const CHANNEL_ICONS: Record<string, React.ReactNode> = {
   SIMULATOR: <Mic className="w-5 h-5 text-amber-400" />,
 };
 
-export function OrderDetail({ order, onAction, onSendConfirmation, className }: OrderDetailProps) {
+// Drawer content as separate component to avoid re-render issues
+function OrderDetailContent({
+  order,
+  onAction,
+  onSendConfirmation
+}: Omit<OrderDetailProps, 'onClose'>) {
   const [playingSource, setPlayingSource] = useState<'customer' | 'reply' | null>(null);
   const [audioProgress, setAudioProgress] = useState(0);
   const [isRecording, setIsRecording] = useState(false);
@@ -45,35 +51,29 @@ export function OrderDetail({ order, onAction, onSendConfirmation, className }: 
     };
   }, [isRecording]);
 
-  // Mock waveform data (must be before early return to satisfy rules-of-hooks)
+  // Mock waveform data
   const mockWaveform = useMemo(() => Array.from({ length: 26 }, () => Math.floor(Math.random() * 80) + 20), []);
 
-  // Early return if no order
-  if (!order) {
-    return (
-      <div className="xl:col-span-8 p-6">
-        <div className="text-center text-stone-500 py-12">
-          <p>Select an order to view details</p>
-        </div>
-      </div>
-    );
-  }
-
-  // Safe access to order properties - works for both OrderSummary and OrderDetailType
-  const items = order.items ?? [];
-  const subtotal = items.reduce((sum, item) => sum + item.quantity * item.unit_price, 0);
-  const deliveryFee = 25; // Default delivery fee
+  // Safe access to order properties - order is guaranteed non-null by parent component
+  const items = order?.items ?? [];
+  const subtotal = items.reduce((sum, item) => sum + (item.quantity ?? 0) * (item.unit_price ?? 0), 0);
+  const deliveryFee = 25;
   const total = subtotal + deliveryFee;
 
-  const customerName = 'customer' in order && order.customer?.display_name
-    ? order.customer.display_name
-    : order.customer_name || 'Unknown Customer';
-  const customerPhone = 'customer' in order && order.customer?.phone_masked
-    ? order.customer.phone_masked
-    : order.customer_phone || '';
-  const customerLang = order.language || 'en';
+  // Type guard: check if order has customer property (OrderDetail)
+  const isDetailedOrder = (o: OrderDetailType | OrderSummary | null): o is OrderDetailType => {
+    return !!o && 'customer' in o;
+  };
 
-  const togglePlayAudio = (sourceType: 'customer' | 'reply') => {
+  const customerName = isDetailedOrder(order) && order.customer?.display_name
+    ? order.customer.display_name
+    : order?.customer_name ?? 'Unknown Customer';
+  const customerPhone = isDetailedOrder(order) && order.customer?.phone_masked
+    ? order.customer.phone_masked
+    : order?.customer_phone ?? '';
+  const customerLang = order?.language ?? 'en';
+
+  const togglePlayAudio = useCallback((sourceType: 'customer' | 'reply') => {
     if (playingSource === sourceType) {
       setPlayingSource(null);
       setAudioProgress(0);
@@ -81,7 +81,6 @@ export function OrderDetail({ order, onAction, onSendConfirmation, className }: 
     }
     setPlayingSource(sourceType);
     setAudioProgress(0);
-    // Simulate audio progress
     let progress = 0;
     const interval = setInterval(() => {
       progress += 4;
@@ -93,7 +92,7 @@ export function OrderDetail({ order, onAction, onSendConfirmation, className }: 
         setAudioProgress(progress);
       }
     }, 140);
-  };
+  }, [playingSource]);
 
   const handleConfirmAction = () => {
     if (showActionModal) {
@@ -103,13 +102,13 @@ export function OrderDetail({ order, onAction, onSendConfirmation, className }: 
   };
 
   return (
-    <div className={cn('xl:col-span-8 p-6 overflow-y-auto space-y-6', className)}>
+    <div className="flex flex-col h-full overflow-y-auto space-y-6 pb-6">
       {/* SECTION A: CUSTOMER INCOMING AUDIO & TRANSCRIPTION */}
       <div className="bg-white rounded-2xl border border-stone-200 shadow-xs overflow-hidden">
         <div className="bg-stone-900 text-white px-6 py-4 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center">
-              {CHANNEL_ICONS[order.channel] || CHANNEL_ICONS.WHATSAPP_VOICE}
+              {order?.channel && CHANNEL_ICONS[order.channel] || CHANNEL_ICONS.WHATSAPP_VOICE}
             </div>
             <div>
               <div className="flex items-center gap-2">
@@ -118,7 +117,7 @@ export function OrderDetail({ order, onAction, onSendConfirmation, className }: 
               </div>
               <div className="flex items-center gap-2 text-xs text-stone-400 mt-0.5">
                 <MapPin className="w-3.5 h-3.5 text-orange-400" />
-                <span>{order.address_text || 'No address'}</span>
+                <span>{order?.address_text || 'No address'}</span>
               </div>
             </div>
           </div>
@@ -153,7 +152,7 @@ export function OrderDetail({ order, onAction, onSendConfirmation, className }: 
               <div className="flex items-center justify-between text-xs mb-1.5">
                 <span className="font-semibold text-stone-900 flex items-center gap-1.5">
                   <Volume2 className="w-3.5 h-3.5 text-orange-600" />
-                  Original Customer Voice Note ({order.channel === 'WHATSAPP_TEXT' ? 'Text Readout' : 'Voice Note'})
+                  Original Customer Voice Note ({order?.channel === 'WHATSAPP_TEXT' ? 'Text Readout' : 'Voice Note'})
                 </span>
                 <span className="font-mono text-stone-500">
                   {playingSource === 'customer' ? 'Playing Audio...' : '0:10'}
@@ -187,7 +186,7 @@ export function OrderDetail({ order, onAction, onSendConfirmation, className }: 
                 <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-amber-200/60">Gnani Prisma v3.0 (STT)</span>
               </div>
               <p className="text-sm font-semibold text-stone-900 leading-relaxed {getFontClassForLanguage(customerLang)}">
-                {'transcript' in order ? order.transcript : '"Customer voice transcript will appear here"'}
+                {isDetailedOrder(order) ? order.transcript ?? '"Customer voice transcript will appear here"' : '"Customer voice transcript will appear here"'}
               </p>
             </div>
 
@@ -197,7 +196,7 @@ export function OrderDetail({ order, onAction, onSendConfirmation, className }: 
                 <span className="text-[10px] text-emerald-700 font-semibold">Intent Verified</span>
               </div>
               <p className="text-sm text-stone-600 leading-relaxed">
-                {'english_gloss' in order ? order.english_gloss : 'English translation of the order will appear here'}
+                {isDetailedOrder(order) ? order.english_gloss ?? 'English translation of the order will appear here' : 'English translation of the order will appear here'}
               </p>
             </div>
           </div>
@@ -225,8 +224,8 @@ export function OrderDetail({ order, onAction, onSendConfirmation, className }: 
                   {items.map((item) => (
                     <tr key={item.id} className="hover:bg-stone-50/60">
                       <td className="py-3 px-4">
-                        <div className="font-semibold text-stone-900">{item.name}</div>
-                        <div className="text-[11px] font-mono text-stone-500">{item.menu_item_id} • {formatINR(item.unit_price)}/unit</div>
+                        <div className="font-semibold text-stone-900">{item.name || 'Unknown item'}</div>
+                        <div className="text-[11px] font-mono text-stone-500">{item.menu_item_id} • {formatINR(item.unit_price ?? 0)}/unit</div>
                       </td>
                       <td className="py-3 px-3">
                         <span className="inline-block text-xs px-2.5 py-1 rounded-md bg-orange-50 text-orange-900 border border-orange-200 font-medium">
@@ -235,11 +234,11 @@ export function OrderDetail({ order, onAction, onSendConfirmation, className }: 
                       </td>
                       <td className="py-3 px-3">
                         <div className="flex items-center justify-center gap-2">
-                          <span className="font-bold text-sm w-4 text-center">{item.quantity}</span>
+                          <span className="font-bold text-sm w-4 text-center">{item.quantity ?? 0}</span>
                         </div>
                       </td>
                       <td className="py-3 px-4 text-right font-bold text-stone-900">
-                        {formatINR(item.quantity * item.unit_price)}
+                        {formatINR((item.quantity ?? 0) * (item.unit_price ?? 0))}
                       </td>
                     </tr>
                   ))}
@@ -437,14 +436,14 @@ export function OrderDetail({ order, onAction, onSendConfirmation, className }: 
                     <span className="font-mono text-[10px] text-emerald-700">Gnani Timbre (TTS)</span>
                   </div>
                   <div className="text-[11px] text-stone-500 truncate mt-0.5">
-                    {'customer_reply' in order ? order.customer_reply : 'Customer reply preview will appear here after owner confirms'}
+                    {isDetailedOrder(order) ? order.customer_reply ?? 'Customer reply preview will appear here after owner confirms' : 'Customer reply preview will appear here after owner confirms'}
                   </div>
                 </div>
               </div>
 
               {/* Companion Localized Text Message */}
               <div className="p-3 rounded-xl bg-white/90 border border-emerald-200/80 text-xs text-stone-900 whitespace-pre-line leading-relaxed font-medium">
-                {'customer_reply_text' in order ? order.customer_reply_text : 'Text message preview will appear here'}
+                {isDetailedOrder(order) ? order.customer_reply_text ?? 'Text message preview will appear here' : 'Text message preview will appear here'}
               </div>
             </div>
           </div>
@@ -453,7 +452,7 @@ export function OrderDetail({ order, onAction, onSendConfirmation, className }: 
           <div className="pt-2">
             <button
               onClick={onSendConfirmation}
-              disabled={order.status !== 'AWAITING_OWNER'}
+              disabled={isDetailedOrder(order) && order.status !== 'AWAITING_OWNER'}
               className="w-full py-3.5 px-5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-sm shadow-lg shadow-emerald-900/20 flex items-center justify-center gap-2.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Send className="w-4 h-4" />
@@ -489,3 +488,54 @@ export function OrderDetail({ order, onAction, onSendConfirmation, className }: 
     </div>
   );
 }
+
+// Main OrderDetail component - renders as a non-blocking drawer
+export function OrderDetail({
+  order,
+  onAction,
+  onSendConfirmation,
+  onClose,
+  className
+}: OrderDetailProps) {
+  if (!order) {
+    return (
+      <div className={cn('fixed inset-0 z-50 flex items-center justify-center', className)}>
+        <div className="bg-white rounded-3xl max-w-4xl w-full h-[90vh] max-h-[90vh] shadow-2xl border border-stone-200 flex flex-col">
+          <div className="p-4 border-b border-stone-200 flex items-center justify-between">
+            <h2 className="font-bold text-lg text-stone-900">Order Details</h2>
+            <button onClick={onClose} className="w-8 h-8 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-600 flex items-center justify-center transition-colors">
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+          <div className="flex-1 overflow-y-auto p-8 flex items-center justify-center">
+            <div className="text-center text-stone-500">
+              <p>No order selected</p>
+              <p className="text-xs mt-1">Click an order from the board to view details</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className={cn('fixed inset-0 z-50', className)}>
+      {/* Backdrop */}
+      <div
+        className="absolute inset-0 bg-black/40 backdrop-blur-sm"
+        onClick={onClose}
+        aria-hidden="true"
+      />
+      {/* Drawer */}
+      <div className="absolute right-0 top-0 bottom-0 w-full max-w-4xl shadow-2xl bg-white flex flex-col animate-slide-in-right">
+        <OrderDetailContent
+          order={order}
+          onAction={onAction}
+          onSendConfirmation={onSendConfirmation}
+        />
+      </div>
+    </div>
+  );
+}
+
+export { OrderDetailContent };

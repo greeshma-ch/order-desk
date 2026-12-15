@@ -5,14 +5,17 @@ import { TopBar } from '../components/layout/TopBar';
 import { KanbanBoard } from '../components/owner/KanbanBoard';
 import { OrderDetail } from '../components/owner/OrderDetail';
 import { VoiceCommand } from '../components/owner/VoiceCommand';
-import { useOrders, useOrderDetail } from '../api/client';
-import type { OrderSummary, OrderStatus } from '../types/api';
+import { useOrders, useOrderDetail, useOwnerAction, useSimulatorSend, useApproveOutbox } from '../api/client';
+import type { OrderSummary, OrderStatus, OrderActionRequest } from '../types/api';
+import { useToast } from '../components/shared/useToast';
 
 export function OwnerPanel() {
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [filterStatus, setFilterStatus] = useState<OrderStatus | 'ALL'>('ALL');
   const [isVoiceCommandOpen, setIsVoiceCommandOpen] = useState(false);
   const [voiceCommandOrder, setVoiceCommandOrder] = useState<OrderSummary | null>(null);
+
+  const { showToast } = useToast();
 
   // Fetch orders for Kanban board
   const { data: ordersResponse } = useOrders({
@@ -21,6 +24,11 @@ export function OwnerPanel() {
 
   // Fetch detail for selected order
   const { data: selectedOrderDetail } = useOrderDetail(selectedOrderId || '');
+
+  // Mutations for real API calls
+  const ownerAction = useOwnerAction();
+  const simulatorSend = useSimulatorSend();
+  const approveOutbox = useApproveOutbox();
 
   const orders = useMemo(() => ordersResponse?.items || [], [ordersResponse?.items]);
   const selectedOrderSummary = useMemo(() => {
@@ -32,18 +40,74 @@ export function OwnerPanel() {
   };
 
   const handleOrderAction = (action: string, data?: Record<string, unknown>) => {
-    console.log('Order action:', action, data);
-    // In production: call API to update order status
-    // For now, just close voice command if it was opened for this action
+    const orderId = data?.orderId as string | undefined;
+    if (!orderId) {
+      showToast({ title: 'Error', message: 'No order ID provided', type: 'error' });
+      return;
+    }
+
+    const actionRequest: OrderActionRequest = {
+      action: action as OrderActionRequest['action'],
+      ready_at: data?.ready_at as string | null,
+      eta_minutes: data?.eta_minutes as number | null,
+      rider: data?.rider as string | null,
+      reason: data?.reason as string | null,
+      item: data?.item as string | null,
+      minutes: data?.minutes as number | null,
+    };
+
+    ownerAction.mutate(
+      { id: orderId, action: actionRequest },
+      {
+        onSuccess: () => {
+          showToast({ title: 'Success', message: `Order ${action} completed`, type: 'success' });
+        },
+        onError: (error: Error) => {
+          showToast({ title: 'Error', message: error.message, type: 'error' });
+        },
+      }
+    );
+
+    // Close voice command modal for certain actions
     if (action === 'accept' || action === 'reject' || action === 'unavailable') {
       setIsVoiceCommandOpen(false);
       setVoiceCommandOrder(null);
     }
   };
 
+  const handleSimulateOrder = () => {
+    simulatorSend.mutate(
+      { text: 'Test order from simulator', business_id: 1, lang_pref: 'hinglish' },
+      {
+        onSuccess: () => {
+          showToast({ title: 'Simulated', message: 'Test order created', type: 'success' });
+        },
+        onError: (error: Error) => {
+          showToast({ title: 'Error', message: error.message, type: 'error' });
+        },
+      }
+    );
+  };
+
   const handleSendConfirmation = () => {
-    console.log('Send confirmation for order:', selectedOrderId);
-    // In production: call API to send confirmation
+    if (!selectedOrderId) return;
+    // Find the outbox item to approve - this would need the outbox ID from the order detail
+    // For now, we'll use the order detail's outbox if available
+    const orderDetail = selectedOrderDetail as { outbox?: Array<{ id: string; state: string }> } | undefined;
+    const outbox = orderDetail?.outbox;
+    if (outbox && outbox.length > 0) {
+      const draftOutbox = outbox.find((o) => o.state === 'draft');
+      if (draftOutbox) {
+        approveOutbox.mutate(draftOutbox.id, {
+          onSuccess: () => {
+            showToast({ title: 'Sent', message: 'Confirmation sent to customer', type: 'success' });
+          },
+          onError: (error: Error) => {
+            showToast({ title: 'Error', message: error.message, type: 'error' });
+          },
+        });
+      }
+    }
     setIsVoiceCommandOpen(false);
     setVoiceCommandOrder(null);
   };
@@ -62,7 +126,7 @@ export function OwnerPanel() {
         <TopBar
           title="Order Desk"
           subtitle="Kitchen Console • Tablet Optimized"
-          onSimulateClick={() => console.log('Simulate clicked')}
+          onSimulateClick={handleSimulateOrder}
           showLanguageChips={true}
           activeLanguage="hinglish"
           onLanguageChange={(lang) => console.log('Language changed:', lang)}
@@ -86,6 +150,7 @@ export function OwnerPanel() {
               order={orderForDetail}
               onAction={handleOrderAction}
               onSendConfirmation={handleSendConfirmation}
+              onClose={() => setSelectedOrderId(null)}
             />
           </div>
         </div>
@@ -100,7 +165,8 @@ export function OwnerPanel() {
         }}
         onConfirm={(data) => {
           console.log('Voice command confirmed:', data);
-          // In production: send to backend
+          // The VoiceCommand modal is used from OrderDetail's action modal
+          // The actual API call happens in handleOrderAction
         }}
         customerLanguage={voiceCommandOrder?.language || 'hinglish'}
         customerName={voiceCommandOrder?.customer_name || 'Customer'}

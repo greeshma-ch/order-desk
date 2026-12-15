@@ -5,7 +5,7 @@ test('has title and renders panels', async ({ page }) => {
   await expect(page).toHaveTitle(/Order Desk/);
   await expect(page.locator('h1')).toContainText('Order Desk');
   await expect(page.getByText('Owner Panel')).toBeVisible();
-  await expect(page.getByText('Customer Tracker')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Place Test Order' })).toBeVisible();
 });
 
 test.describe('Customer Tracker E2E', () => {
@@ -14,11 +14,15 @@ test.describe('Customer Tracker E2E', () => {
   test.beforeAll(async ({ request }) => {
     // Create a real order via /api/customer/text (multi-turn dialogue)
     // Skip gracefully if backend not available
-    const apiBase = process.env.VITE_API_BASE_URL || 'http://localhost:8000';
+    const backendUrl = 'http://localhost:8000';
 
     try {
+      // First check backend health
+      const healthResponse = await request.get(`${backendUrl}/api/health`, { timeout: 5000 });
+      if (!healthResponse.ok()) throw new Error('Backend health check failed');
+
       // First message: place order
-      const response1 = await request.post(`${apiBase}/api/customer/text`, {
+      const response1 = await request.post(`${backendUrl}/api/customer/text`, {
         data: {
           text: 'I want 1 Chocolate Cake for tomorrow 5pm pickup',
           business_id: 1,
@@ -33,7 +37,7 @@ test.describe('Customer Tracker E2E', () => {
       await response1.json();
 
       // Second message: confirm order
-      const response2 = await request.post(`${apiBase}/api/customer/text`, {
+      const response2 = await request.post(`${backendUrl}/api/customer/text`, {
         data: {
           text: 'yes',
           business_id: 1,
@@ -50,7 +54,7 @@ test.describe('Customer Tracker E2E', () => {
 
       // If not in response, try to get from order detail
       if (!trackingToken && data2.order_id) {
-        const orderResponse = await request.get(`${apiBase}/api/owner/orders/${data2.order_id}`, { timeout: 5000 });
+        const orderResponse = await request.get(`${backendUrl}/api/owner/orders/${data2.order_id}`, { timeout: 5000 });
         if (orderResponse.ok()) {
           const orderData = await orderResponse.json();
           trackingToken = orderData.tracking_token;
