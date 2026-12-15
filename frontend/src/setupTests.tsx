@@ -17,28 +17,29 @@ vi.stubGlobal('import.meta', {
 });
 
 // Custom render with QueryClientProvider
-const createWrapper = () => {
-  const queryClient = new QueryClient({
-    defaultOptions: {
-      queries: {
-        retry: false,
-        gcTime: 0,
+const customRender = (ui: React.ReactElement, options?: { wrapper?: React.ComponentType<{ children: React.ReactNode }> }) => {
+  const createWrapper = () => {
+    const queryClient = new QueryClient({
+      defaultOptions: {
+        queries: {
+          retry: false,
+          gcTime: 0,
+        },
       },
-    },
-  });
-  return ({ children }: { children: React.ReactNode }) => (
-    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-  );
-};
+    });
+    return ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+  };
 
-// Override render to include QueryClientProvider
-const customRender = (ui: React.ReactElement, options?: { wrapper?: React.ComponentType<any> }) => {
   const Wrapper = options?.wrapper || createWrapper();
-  return render(ui, { wrapper: Wrapper } as any);
+  return render(ui, { wrapper: Wrapper } as { wrapper: React.ComponentType<{ children: React.ReactNode }> });
 };
 
 // Re-export everything from testing-library
+// eslint-disable-next-line react-refresh/only-export-components -- test setup file, re-exports testing-library utilities
 export * from '@testing-library/react';
+// eslint-disable-next-line react-refresh/only-export-components -- test setup file, exports non-component test utilities
 export { customRender as render };
 
 // Establish API mocking before all tests
