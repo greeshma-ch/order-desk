@@ -75,3 +75,6 @@ Thumbs.db
 
 
 my_clips/
+
+frontend/.env.local
+frontend/.env.local.bak
